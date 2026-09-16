@@ -119,7 +119,7 @@ export default function ProjectDetail({ projectId, onBack, onViewVendor }) {
         }))} 
         style={{ cursor: 'pointer', userSelect: 'none', ...extraStyle }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, justifyContent: extraStyle?.textAlign === 'center' ? 'center' : 'flex-start' }}>
           {label}
           {isSorted ? (
             sortConfig.direction === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />

@@ -121,11 +121,11 @@ export default function ProjectFinanzasTab({
                   {renderSortHeader(t('financeTab.vendor', 'Proveedor'), 'Proveedor.nombre_razon_social', invoicesSort, setInvoicesSort)}
                   {renderSortHeader(t('financeTab.vendorInvoice', 'Factura Socio'), 'numero_factura', invoicesSort, setInvoicesSort)}
                   {renderSortHeader(t('financeTab.po', 'Orden Compra PO'), 'PO', invoicesSort, setInvoicesSort)}
-                  {renderSortHeader(t('financeTab.type', 'Tipo'), 'TipoFactura.nombre', invoicesSort, setInvoicesSort)}
+                  {renderSortHeader(t('financeTab.type', 'Tipo'), 'TipoFactura.nombre', invoicesSort, setInvoicesSort, { textAlign: 'center' })}
                   {renderSortHeader(t('financeTab.concept', 'Concepto'), 'concepto', invoicesSort, setInvoicesSort)}
                   {renderSortHeader(t('financeTab.issueDate', 'Fecha Emisión'), 'fecha_factura', invoicesSort, setInvoicesSort)}
                   {renderSortHeader(t('financeTab.amount', 'Importe'), 'importe', invoicesSort, setInvoicesSort)}
-                  {renderSortHeader(t('financeTab.status', 'Estado'), 'estado', invoicesSort, setInvoicesSort)}
+                  {renderSortHeader(t('financeTab.status', 'Estado'), 'estado', invoicesSort, setInvoicesSort, { textAlign: 'center' })}
                   {canWrite && <th>{t('financeTab.actions', 'Acciones')}</th>}
                 </tr>
               </thead>
@@ -149,7 +149,7 @@ export default function ProjectFinanzasTab({
                     </td>
                     <td>{fac.numero_factura || '—'}</td>
                     <td style={{ fontWeight: 600, color: 'var(--md-sys-color-primary)' }}>{fac.PO || '—'}</td>
-                    <td>
+                    <td style={{ textAlign: 'center' }}>
                       {fac.TipoFactura?.nombre ? (
                         <span className="badge" style={{ backgroundColor: 'rgba(187, 134, 252, 0.15)', color: '#d0bcff', border: '1px solid rgba(187, 134, 252, 0.3)', fontSize: '0.75rem' }}>
                           {fac.TipoFactura.nombre}
@@ -159,7 +159,7 @@ export default function ProjectFinanzasTab({
                     <td>{fac.concepto}</td>
                     <td>{fac.fecha_factura}</td>
                     <td style={{ fontWeight: 600 }}>{formatCurrency(parseFloat(fac.importe))}</td>
-                    <td>
+                    <td style={{ textAlign: 'center' }}>
                       <span className={`badge ${fac.estado === 'RECIBIDA' ? 'badge-green' : 'badge-orange'}`}>
                         {fac.estado.replace(/_/g, ' ')}
                       </span>

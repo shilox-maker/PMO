@@ -96,7 +96,7 @@ export default function ProjectTable({ projects, onViewProject, onViewVendor, sh
             <tr>
               {visibleColumnsMap.id_proyecto && renderTH('projectsTable.code', 'Código', 'id_proyecto', { minWidth: '135px', whiteSpace: 'nowrap' })}
               {visibleColumnsMap.nombre_proyecto && renderTH('projectsTable.name', 'Nombre del Proyecto', 'nombre_proyecto')}
-              {visibleColumnsMap.estado_proyecto && renderTH('projectsTable.status', 'Estado/Fase', 'estado_proyecto')}
+              {visibleColumnsMap.estado_proyecto && renderTH('projectsTable.status', 'Estado/Fase', 'estado_proyecto', { textAlign: 'center' })}
               {visibleColumnsMap.indicador_rag && renderTH('RAG', 'RAG', 'indicador_rag', { textAlign: 'center' })}
               {visibleColumnsMap.proveedor && renderTH('projectsTable.partner', 'Socio Tecnológico', 'Proveedor.nombre_razon_social', {}, 'proveedor')}
               {visibleColumnsMap.pm && renderTH('projectsTable.pm', 'Gestor PM', 'PM.nombre', {}, 'pm')}
@@ -173,7 +173,7 @@ export default function ProjectTable({ projects, onViewProject, onViewVendor, sh
                   </td>}
 
                   {/* Estado */}
-                  {visibleColumnsMap.estado_proyecto && <td>
+                  {visibleColumnsMap.estado_proyecto && <td style={{ textAlign: 'center' }}>
                     <span
                       className="badge"
                       style={{ backgroundColor: 'var(--md-sys-color-surface-container-highest)', color: 'var(--md-sys-color-on-surface)', fontWeight: 600, cursor: project.estado_descripcion ? 'help' : 'default' }}

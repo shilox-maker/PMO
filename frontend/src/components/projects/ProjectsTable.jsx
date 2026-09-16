@@ -61,7 +61,7 @@ export default function ProjectsTable({
           <tr>
             {visibleColumnsMap.id_proyecto && renderTH(t('projectsTable.code'), 'id_proyecto', { minWidth: '135px', whiteSpace: 'nowrap' })}
             {visibleColumnsMap.nombre_proyecto && renderTH(t('projectsTable.name'), 'nombre_proyecto')}
-            {visibleColumnsMap.estado_proyecto && renderTH(t('projectsTable.status'), 'estado_proyecto')}
+            {visibleColumnsMap.estado_proyecto && renderTH(t('projectsTable.status'), 'estado_proyecto', { textAlign: 'center' })}
             {visibleColumnsMap.indicador_rag && renderTH('RAG', 'indicador_rag')}
             {visibleColumnsMap.proveedor && renderTH(t('projectsTable.partner'), 'Proveedor.nombre_razon_social', {}, 'proveedor')}
             {visibleColumnsMap.pm && renderTH(t('projectsTable.pm'), 'PM.nombre', {}, 'pm')}
@@ -136,7 +136,7 @@ export default function ProjectsTable({
                 </td>}
 
                 {/* Estado */}
-                {visibleColumnsMap.estado_proyecto && <td>
+                {visibleColumnsMap.estado_proyecto && <td style={{ textAlign: 'center' }}>
                   <span
                     className="badge"
                     style={{ backgroundColor: 'var(--md-sys-color-surface-container-highest)', color: 'var(--md-sys-color-on-surface)', fontWeight: 600, cursor: project.estado_descripcion ? 'help' : 'default' }}
