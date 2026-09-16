@@ -67,7 +67,7 @@ export default function CommandPaletteModal({ isOpen, onClose }) {
   }, [query]);
 
   // Compute all flat navigable items for keyboard arrow navigation filtered by role
-  const isDirectorOrAdmin = currentPm && ['ADMINISTRADOR', 'DIRECTOR'].includes(currentPm.perfil);
+  const isDirectorOrAdmin = currentPm && ['ADMINISTRADOR', 'DIRECTOR_GENERAL', 'DIRECTOR'].includes(currentPm.perfil);
   const isAdmin = currentPm && currentPm.perfil === 'ADMINISTRADOR';
 
   const visibleStaticRoutes = STATIC_ROUTES.filter(r => {

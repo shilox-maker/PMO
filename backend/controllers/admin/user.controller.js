@@ -21,6 +21,11 @@ const createUser = asyncHandler(async (req, res) => {
     return res.status(400).json({ error: 'Todos los campos obligatorios son requeridos.' });
   }
 
+  const validPerfiles = ['ADMINISTRADOR', 'DIRECTOR_GENERAL', 'DIRECTOR', 'PM', 'SOLO_LECTURA'];
+  if (!validPerfiles.includes(perfil)) {
+    return res.status(400).json({ error: 'Perfil de usuario no válido.' });
+  }
+
   let finalPassword = password;
   if (accessMethod === 'PASSWORD') {
     if (!password) {
@@ -38,8 +43,8 @@ const createUser = asyncHandler(async (req, res) => {
 
   // Asignación de Ámbitos
   let rawAmbitos = Array.isArray(ambitos) && ambitos.length > 0 ? ambitos : [1];
-  if (perfil !== 'ADMINISTRADOR' && Array.isArray(ambitos) && ambitos.length === 0) {
-    return res.status(400).json({ error: 'Un usuario no administrador debe tener al menos un ámbito asociado.' });
+  if (!['ADMINISTRADOR', 'DIRECTOR_GENERAL'].includes(perfil) && Array.isArray(ambitos) && ambitos.length === 0) {
+    return res.status(400).json({ error: 'Un usuario no administrador ni director general debe tener al menos un ámbito asociado.' });
   }
 
   const parsedIds = [...new Set(rawAmbitos.map(id => Number(id)).filter(id => !isNaN(id) && id > 0))];
@@ -88,8 +93,13 @@ const updateUser = asyncHandler(async (req, res) => {
   const targetMethod = metodo_acceso !== undefined ? metodo_acceso : user.metodo_acceso;
   const targetPerfil = perfil !== undefined ? perfil : user.perfil;
 
-  if (targetPerfil !== 'ADMINISTRADOR' && Array.isArray(ambitos) && ambitos.length === 0) {
-    return res.status(400).json({ error: 'Un usuario no administrador debe tener al menos un ámbito asociado.' });
+  const validPerfiles = ['ADMINISTRADOR', 'DIRECTOR_GENERAL', 'DIRECTOR', 'PM', 'SOLO_LECTURA'];
+  if (perfil !== undefined && !validPerfiles.includes(perfil)) {
+    return res.status(400).json({ error: 'Perfil de usuario no válido.' });
+  }
+
+  if (!['ADMINISTRADOR', 'DIRECTOR_GENERAL'].includes(targetPerfil) && Array.isArray(ambitos) && ambitos.length === 0) {
+    return res.status(400).json({ error: 'Un usuario no administrador ni director general debe tener al menos un ámbito asociado.' });
   }
 
   if (targetMethod === 'PASSWORD' && user.metodo_acceso === 'ENTRA_ID' && (!password || password.trim() === '')) {

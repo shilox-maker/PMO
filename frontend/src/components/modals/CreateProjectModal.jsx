@@ -372,12 +372,11 @@ export default function CreateProjectModal({
             {/* Socio Tecnológico (Proveedor) - Solo Proyectos Estándar */}
             {!newProject.es_iniciativa_ligera && (
               <div className="form-group">
-                <label className="form-label">Socio Tecnológico *</label>
+                <label className="form-label">Socio Tecnológico</label>
                 <select 
                   name="id_proveedor" 
                   value={newProject.id_proveedor} 
                   onChange={handleInputChange}
-                  required={!newProject.es_iniciativa_ligera}
                   className="user-select"
                 >
                   <option value="">Seleccione Socio</option>

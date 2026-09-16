@@ -37,7 +37,8 @@ export default function UserMenuDropdown({
   const formatRole = (role) => {
     if (role === 'SOLO_LECTURA') return t('roles.SOLO_LECTURA', 'Solo Lectura');
     if (role === 'ADMINISTRADOR') return t('roles.ADMINISTRADOR', 'ADMINISTRADOR');
-    if (role === 'DIRECTOR') return t('roles.DIRECTOR', 'DIRECTOR');
+    if (role === 'DIRECTOR_GENERAL') return t('roles.DIRECTOR_GENERAL', 'Director General');
+    if (role === 'DIRECTOR') return t('roles.DIRECTOR', 'Director');
     return role || 'PM';
   };
 
@@ -118,7 +119,7 @@ export default function UserMenuDropdown({
                     border: '1px solid #cbd5e1'
                   }}
                 >
-                  {canSelectAll && ['ADMINISTRADOR', 'DIRECTOR'].includes(currentPm?.perfil) && (
+                  {canSelectAll && ['ADMINISTRADOR', 'DIRECTOR_GENERAL'].includes(currentPm?.perfil) && (
                     <option value="ALL" style={{ color: '#1e293b', backgroundColor: '#ffffff', fontWeight: '600' }}>🌐 {t('ambitos.allAmbitos', 'Todos los Ámbitos')}</option>
                   )}
                   {ambitosList.map(amb => (

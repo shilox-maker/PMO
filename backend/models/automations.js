@@ -71,12 +71,25 @@ async function getProjectCalculations(id_proyecto, budget_inicial, fecha_fin_ini
     ? Number(((totalCRImporte / parsedInitialBudget) * 100).toFixed(1))
     : 0;
 
+  const gasto_comprometido = Number(consumo_real.toFixed(2));
+  const gasto_real = Number(total_facturado.toFixed(2));
+  const gastoEjecutadoPorcentaje = budget_actualizado > 0
+    ? Number(((consumo_real / budget_actualizado) * 100).toFixed(1))
+    : 0;
+
   return {
     budget_actualizado: Number(budget_actualizado.toFixed(2)),
-    consumo_real: Number(consumo_real.toFixed(2)),
-    total_facturado: Number(total_facturado.toFixed(2)),
+    consumo_real: gasto_comprometido,
+    gasto_comprometido,
+    total_comprometido: gasto_comprometido,
+    gasto_total_facturas: gasto_comprometido,
+    total_facturado: gasto_real,
+    gasto_real,
+    total_recibido: gasto_real,
+    total_pagado: gasto_real,
     total_pendiente: Number(total_pendiente.toFixed(2)),
     presupuesto_disponible: Number(presupuesto_disponible.toFixed(2)),
+    gastoEjecutadoPorcentaje,
     fecha_fin_estimada,
     total_cr_importe: Number(totalCRImporte.toFixed(2)),
     total_cr_dias: totalCRDays,
@@ -179,12 +192,25 @@ async function getProjectsCalculationsBatch(projectsList) {
       ? Number(((totalCRImporte / parsedInitialBudget) * 100).toFixed(1))
       : 0;
 
+    const gasto_comprometido = Number(consumo_real.toFixed(2));
+    const gasto_real = Number(total_facturado.toFixed(2));
+    const gastoEjecutadoPorcentaje = budget_actualizado > 0
+      ? Number(((consumo_real / budget_actualizado) * 100).toFixed(1))
+      : 0;
+
     calculationsMap.set(id, {
       budget_actualizado: Number(budget_actualizado.toFixed(2)),
-      consumo_real: Number(consumo_real.toFixed(2)),
-      total_facturado: Number(total_facturado.toFixed(2)),
+      consumo_real: gasto_comprometido,
+      gasto_comprometido,
+      total_comprometido: gasto_comprometido,
+      gasto_total_facturas: gasto_comprometido,
+      total_facturado: gasto_real,
+      gasto_real,
+      total_recibido: gasto_real,
+      total_pagado: gasto_real,
       total_pendiente: Number(total_pendiente.toFixed(2)),
       presupuesto_disponible: Number(presupuesto_disponible.toFixed(2)),
+      gastoEjecutadoPorcentaje,
       fecha_fin_estimada,
       total_cr_importe: Number(totalCRImporte.toFixed(2)),
       total_cr_dias: totalCRDays,

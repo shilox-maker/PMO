@@ -238,12 +238,11 @@ export default function ProjectEditModal({
             </div>
 
             <div className="form-group">
-              <label className="form-label">Socio Tecnológico *</label>
+              <label className="form-label">Socio Tecnológico</label>
               <select 
                 name="id_proveedor"
                 value={form.id_proveedor}
                 onChange={handleInputChange}
-                required
                 className="user-select"
               >
                 <option value="">Seleccione Socio</option>

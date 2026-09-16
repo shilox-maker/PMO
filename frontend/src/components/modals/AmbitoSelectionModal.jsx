@@ -7,7 +7,7 @@ import { Building2, Globe, Check, ArrowRight } from 'lucide-react';
 export const AmbitoSelectionModal = ({ isOpen, onClose }) => {
   const { t } = useTranslation();
   const { currentPm, availableAmbitos, selectedAmbito, changeAmbito, canSelectAll } = useAuth();
-  const allowAllOption = canSelectAll && currentPm && ['ADMINISTRADOR', 'DIRECTOR'].includes(currentPm.perfil);
+  const allowAllOption = canSelectAll && currentPm && ['ADMINISTRADOR', 'DIRECTOR_GENERAL'].includes(currentPm.perfil);
 
   const ambitosList = (availableAmbitos && availableAmbitos.length > 0)
     ? availableAmbitos

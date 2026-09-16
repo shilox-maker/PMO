@@ -13,7 +13,7 @@ const { recordDailySnapshots, getKpiTrends } = require('../../services/kpiSnapsh
 const getPortfolioDashboard = asyncHandler(async (req, res) => {
   const { pm, fecha_desde, fecha_hasta, search, vendor, rag, state, workflow, id_workflow, portfolio, tag, iniciativa_ligera, estrategico, include_trends, timeframe } = req.query;
   const user = await Usuarios.findByPk(req.currentPmId);
-  const canSeeDireccion = user && (user.perfil === 'ADMINISTRADOR' || user.perfil === 'DIRECTOR');
+  const canSeeDireccion = user && ['ADMINISTRADOR', 'DIRECTOR_GENERAL', 'DIRECTOR'].includes(user.perfil);
   
   const where = {};
   if (req.currentAmbitoId && req.currentAmbitoId !== 'ALL') {

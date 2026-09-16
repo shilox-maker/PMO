@@ -26,8 +26,9 @@ const invoiceUpdateSchema = Joi.object({
 });
 
 const invoiceBatchCreateSchema = Joi.object({
-  items: Joi.array().items(invoiceCreateSchema).min(1).required()
-});
+  items: Joi.array().items(invoiceCreateSchema).min(1).optional(),
+  facturas: Joi.array().items(invoiceCreateSchema).min(1).optional()
+}).or('items', 'facturas');
 
 module.exports = {
   invoiceCreateSchema,

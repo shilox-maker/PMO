@@ -41,14 +41,14 @@ const getProjectSummaryTool = {
     const [risks, issues, tasks, comments] = await Promise.all([
       Riesgos.findAll({ where: { id_proyecto }, attributes: ['id_riesgo', 'titulo_riesgo', 'probabilidad', 'impacto', 'estado_riesgo'] }),
       Incidencias.findAll({ where: { id_proyecto }, attributes: ['id_incidencia', 'titulo', 'criticidad', 'estado'] }),
-      Tareas.findAll({ where: { id_proyecto }, attributes: ['id_tarea', 'nombre_tarea', 'es_hito', 'completada', 'fecha_fin_estimada'] }),
+      Tareas.findAll({ where: { id_proyecto }, attributes: ['id_tarea', 'titulo_tarea', 'es_hito', 'estado', 'fecha_limite', 'fecha_actual_cierre'] }),
       ComentariosProyecto ? ComentariosProyecto.findAll({ where: { id_proyecto }, limit: 3, order: [['createdAt', 'DESC']] }) : Promise.resolve([])
     ]);
 
     const openRisks = risks.filter(r => r.estado_riesgo !== 'CERRADO');
     const openIssues = issues.filter(i => i.estado !== 'RESUELTA');
     const totalTasks = tasks.length;
-    const completedTasks = tasks.filter(t => t.completada).length;
+    const completedTasks = tasks.filter(t => t.estado === 'COMPLETADA').length;
     const hitos = tasks.filter(t => t.es_hito);
 
     let diasRetraso = 0;
@@ -87,7 +87,7 @@ const getProjectSummaryTool = {
       },
       resumen_elementos: {
         tareas: { total: totalTasks, completadas: completedTasks },
-        hitos: { total: hitos.length, completados: hitos.filter(h => h.completada).length },
+        hitos: { total: hitos.length, completados: hitos.filter(h => h.estado === 'COMPLETADA').length },
         riesgos_abiertos: openRisks.length,
         incidencias_abiertas: openIssues.length
       }

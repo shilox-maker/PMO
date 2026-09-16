@@ -17,10 +17,11 @@ async function getUserScopeInfo(req) {
       include: [{ model: Ambitos, as: 'Ambitos', through: { attributes: ['rol_ambito'] } }]
     });
   }
-  const isAdminOrDirector = user && ['ADMINISTRADOR', 'DIRECTOR'].includes(user.perfil);
+  const isGlobalScopeUser = user && ['ADMINISTRADOR', 'DIRECTOR_GENERAL'].includes(user.perfil);
+  const isDirectorOrAdmin = user && ['ADMINISTRADOR', 'DIRECTOR_GENERAL', 'DIRECTOR'].includes(user.perfil);
   const userAmbitoIds = (user?.Ambitos || []).map(a => Number(a.id_ambito));
-  const effectiveUserAmbitoIds = (!isAdminOrDirector && userAmbitoIds.length === 0) ? [1] : userAmbitoIds;
-  return { user, isAdminOrDirector, effectiveUserAmbitoIds };
+  const effectiveUserAmbitoIds = (!isGlobalScopeUser && userAmbitoIds.length === 0) ? [1] : userAmbitoIds;
+  return { user, isGlobalScopeUser, isDirectorOrAdmin, effectiveUserAmbitoIds };
 }
 
 // Helper to resolve state and workflow
@@ -73,7 +74,7 @@ const createProject = asyncHandler(async (req, res) => {
   data.createdBy = req.currentPmId;
   data.modifiedBy = req.currentPmId;
 
-  const { isAdminOrDirector, effectiveUserAmbitoIds } = await getUserScopeInfo(req);
+  const { isGlobalScopeUser, effectiveUserAmbitoIds } = await getUserScopeInfo(req);
 
   sanitizeRichTextFields(data);
   if (data.id_ambito !== undefined && data.id_ambito !== null && String(data.id_ambito).trim() !== '') {
@@ -82,7 +83,7 @@ const createProject = asyncHandler(async (req, res) => {
     if (!targetAmbito || !targetAmbito.activo) {
       return res.status(400).json({ error: 'El ámbito especificado no existe o está inactivo.' });
     }
-    const isAuthorized = isAdminOrDirector || effectiveUserAmbitoIds.includes(targetAmbitoId);
+    const isAuthorized = isGlobalScopeUser || effectiveUserAmbitoIds.includes(targetAmbitoId);
     if (!isAuthorized) {
       return res.status(403).json({ error: 'Acceso denegado. No tienes permisos para crear proyectos en este ámbito.' });
     }
@@ -127,7 +128,7 @@ const updateProject = asyncHandler(async (req, res) => {
   delete data.createdBy;
   data.modifiedBy = req.currentPmId;
 
-  const { isAdminOrDirector, effectiveUserAmbitoIds } = await getUserScopeInfo(req);
+  const { isGlobalScopeUser, effectiveUserAmbitoIds } = await getUserScopeInfo(req);
 
   sanitizeRichTextFields(data);
 
@@ -138,7 +139,7 @@ const updateProject = asyncHandler(async (req, res) => {
 
   // Validar acceso al ámbito actual del proyecto
   if (project.id_ambito) {
-    const hasCurrentScopeAccess = isAdminOrDirector || effectiveUserAmbitoIds.includes(Number(project.id_ambito));
+    const hasCurrentScopeAccess = isGlobalScopeUser || effectiveUserAmbitoIds.includes(Number(project.id_ambito));
     if (!hasCurrentScopeAccess) {
       return res.status(403).json({ error: 'Acceso denegado. No tienes permisos para modificar proyectos en este ámbito.' });
     }
@@ -151,7 +152,7 @@ const updateProject = asyncHandler(async (req, res) => {
     if (!targetAmbito || !targetAmbito.activo) {
       return res.status(400).json({ error: 'El ámbito especificado no existe o está inactivo.' });
     }
-    const hasTargetScopeAccess = isAdminOrDirector || effectiveUserAmbitoIds.includes(targetAmbitoId);
+    const hasTargetScopeAccess = isGlobalScopeUser || effectiveUserAmbitoIds.includes(targetAmbitoId);
     if (!hasTargetScopeAccess) {
       return res.status(403).json({ error: 'Acceso denegado. No tienes permisos para mover el proyecto al ámbito especificado.' });
     }
@@ -270,20 +271,20 @@ const deleteProject = asyncHandler(async (req, res) => {
     return res.status(404).json({ error: 'Proyecto no encontrado' });
   }
 
-  const { user, isAdminOrDirector, effectiveUserAmbitoIds } = await getUserScopeInfo(req);
+  const { user, isGlobalScopeUser, isDirectorOrAdmin, effectiveUserAmbitoIds } = await getUserScopeInfo(req);
   if (!user) {
     return res.status(401).json({ error: 'Acceso denegado. Usuario no encontrado.' });
   }
 
   // Validar acceso al ámbito del proyecto
   if (project.id_ambito) {
-    const hasScopeAccess = isAdminOrDirector || effectiveUserAmbitoIds.includes(Number(project.id_ambito));
+    const hasScopeAccess = isGlobalScopeUser || effectiveUserAmbitoIds.includes(Number(project.id_ambito));
     if (!hasScopeAccess) {
       return res.status(403).json({ error: 'Acceso denegado. No tienes permisos en el ámbito de este proyecto para eliminarlo.' });
     }
   }
 
-  const isAuthorized = isAdminOrDirector || 
+  const isAuthorized = isDirectorOrAdmin || 
                        project.id_pm === req.currentPmId;
 
   if (!isAuthorized) {

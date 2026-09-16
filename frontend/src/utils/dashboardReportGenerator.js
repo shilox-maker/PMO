@@ -16,7 +16,7 @@ export const generateDashboardReport = (detailedProjects, reportOptions, highlig
     const project = dp.project;
     const calc = project.calculations || {};
     const budgetInitial = parseFloat(project.budget_inicial) || 0;
-    const gastoTotal = calc.gasto_comprometido || 0;
+    const gastoTotal = calc.gasto_comprometido || calc.consumo_real || 0;
     const budgetOverrun = gastoTotal > budgetInitial;
     
     const milestones = (project.Tareas || []).filter(t => t.es_hito);

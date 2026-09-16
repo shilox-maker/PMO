@@ -1172,6 +1172,7 @@ button, input, select, textarea {
 .badge-orange { background-color: rgba(255, 159, 10, 0.2); color: #ff9f0a; }
 .badge-red { background-color: rgba(255, 69, 58, 0.2); color: #ff453a; }
 .badge-blue { background-color: rgba(10, 132, 255, 0.2); color: #0a84ff; }
+.badge-purple { background-color: rgba(175, 82, 222, 0.2); color: #af52de; }
 .badge-gray { background-color: rgba(140, 140, 140, 0.2); color: var(--md-sys-color-on-surface-variant); }
 
 /* Filter Panel */

@@ -7,7 +7,7 @@ import { useAuth } from '../../../context/AuthContext';
 export default function ProjectFinanzasTab({
   project, openAddInvoice, openEditInvoice, handleDeleteInvoice,
   setShowInvoiceModal, setEditingInvoice, fetchProjectData, getAuthHeaders,
-  invoicesSort, setInvoicesSort, renderSortHeader
+  invoicesSort, setInvoicesSort, renderSortHeader, onViewVendor
 }) {
   const { t } = useTranslation();
   const { canWrite } = useAuth();
@@ -78,8 +78,8 @@ export default function ProjectFinanzasTab({
             <Euro size={24} />
           </div>
           <div className="metric-info">
-            <span className="metric-value">{formatCurrency(calc.total_facturado || 0)}</span>
-            <span className="metric-label">{t('financeTab.invoicedCommitted', 'Facturado / Comprometido')}</span>
+            <span className="metric-value">{formatCurrency(calc.consumo_real ?? calc.gasto_comprometido ?? 0)}</span>
+            <span className="metric-label">{t('financeTab.invoicedCommitted', 'Gasto Comprometido')}</span>
           </div>
         </div>
 
@@ -88,7 +88,7 @@ export default function ProjectFinanzasTab({
             <Euro size={24} />
           </div>
           <div className="metric-info">
-            <span className="metric-value">{formatCurrency(calc.total_pagado || 0)}</span>
+            <span className="metric-value">{formatCurrency(calc.total_facturado ?? calc.gasto_real ?? 0)}</span>
             <span className="metric-label">{t('financeTab.realSpent', 'Gasto Real (Facturas Recibidas)')}</span>
           </div>
         </div>
@@ -118,6 +118,7 @@ export default function ProjectFinanzasTab({
               <thead>
                 <tr>
                   {renderSortHeader(t('financeTab.code', 'Código Interno'), 'id_interno_factura', invoicesSort, setInvoicesSort)}
+                  {renderSortHeader(t('financeTab.vendor', 'Proveedor'), 'Proveedor.nombre_razon_social', invoicesSort, setInvoicesSort)}
                   {renderSortHeader(t('financeTab.vendorInvoice', 'Factura Socio'), 'numero_factura', invoicesSort, setInvoicesSort)}
                   {renderSortHeader(t('financeTab.po', 'Orden Compra PO'), 'PO', invoicesSort, setInvoicesSort)}
                   {renderSortHeader(t('financeTab.type', 'Tipo'), 'TipoFactura.nombre', invoicesSort, setInvoicesSort)}
@@ -132,6 +133,20 @@ export default function ProjectFinanzasTab({
                 {sortedInvoices.map((fac) => (
                   <tr key={fac.id_interno_factura}>
                     <td style={{ fontWeight: 700 }}>{fac.id_interno_factura}</td>
+                    <td>
+                      {fac.Proveedor?.nombre_razon_social ? (
+                        onViewVendor && fac.id_proveedor ? (
+                          <span
+                            onClick={() => onViewVendor(fac.id_proveedor)}
+                            style={{ cursor: 'pointer', color: 'var(--md-sys-color-primary)', textDecoration: 'underline', fontWeight: 500 }}
+                          >
+                            {fac.Proveedor.nombre_razon_social}
+                          </span>
+                        ) : (
+                          fac.Proveedor.nombre_razon_social
+                        )
+                      ) : '—'}
+                    </td>
                     <td>{fac.numero_factura || '—'}</td>
                     <td style={{ fontWeight: 600, color: 'var(--md-sys-color-primary)' }}>{fac.PO || '—'}</td>
                     <td>

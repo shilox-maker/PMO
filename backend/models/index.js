@@ -124,7 +124,7 @@ const Usuarios = sequelize.define('Usuarios', {
     allowNull: true
   },
   perfil: {
-    type: DataTypes.ENUM('ADMINISTRADOR', 'PM', 'DIRECTOR', 'SOLO_LECTURA'),
+    type: DataTypes.ENUM('ADMINISTRADOR', 'DIRECTOR_GENERAL', 'DIRECTOR', 'PM', 'SOLO_LECTURA'),
     allowNull: false,
     defaultValue: 'PM'
   },
@@ -1704,7 +1704,7 @@ Facturas.belongsTo(Proyectos, { foreignKey: 'id_proyecto' });
 
 // Vendor has many Facturas
 Proveedores.hasMany(Facturas, { foreignKey: 'id_proveedor' });
-Facturas.belongsTo(Proveedores, { foreignKey: 'id_proveedor' });
+Facturas.belongsTo(Proveedores, { foreignKey: 'id_proveedor', as: 'Proveedor' });
 
 // TiposFactura has many Facturas
 TiposFactura.hasMany(Facturas, { foreignKey: 'id_tipo_factura' });
@@ -1868,6 +1868,152 @@ const KpiSnapshots = sequelize.define('Kpi_Snapshots', {
   ]
 });
 
+// FeedbackReports Model (User feedback: bugs & feature improvements)
+const FeedbackReports = sequelize.define('Feedback_Reports', {
+  id_feedback: {
+    type: DataTypes.INTEGER,
+    primaryKey: true,
+    autoIncrement: true
+  },
+  uuid_v7: {
+    type: DataTypes.UUID,
+    allowNull: true
+  },
+  tipo: {
+    type: DataTypes.STRING(50),
+    allowNull: false,
+    defaultValue: 'incidencia'
+  },
+  titulo: {
+    type: DataTypes.STRING(255),
+    allowNull: false
+  },
+  descripcion: {
+    type: DataTypes.TEXT,
+    allowNull: false
+  },
+  estado: {
+    type: DataTypes.STRING(50),
+    allowNull: false,
+    defaultValue: 'abierto'
+  },
+  url_origen: {
+    type: DataTypes.STRING(500),
+    allowNull: true
+  },
+  user_agent: {
+    type: DataTypes.STRING(500),
+    allowNull: true
+  },
+  id_usuario: {
+    type: DataTypes.INTEGER,
+    allowNull: false
+  },
+  usuario_nombre: {
+    type: DataTypes.STRING(255),
+    allowNull: true
+  },
+  usuario_email: {
+    type: DataTypes.STRING(255),
+    allowNull: true
+  },
+  id_ambito: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  nota_resolucion: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
+  id_usuario_resolucion: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  fecha_resolucion: {
+    type: DataTypes.DATE,
+    allowNull: true
+  }
+}, {
+  tableName: 'Feedback_Reports',
+  indexes: [
+    { name: 'idx_feedback_estado', fields: ['estado'] },
+    { name: 'idx_feedback_id_usuario', fields: ['id_usuario'] },
+    { name: 'idx_feedback_tipo', fields: ['tipo'] },
+    { name: 'idx_feedback_created_at', fields: ['createdAt'] }
+  ]
+});
+
+FeedbackReports.belongsTo(Usuarios, { foreignKey: 'id_usuario', as: 'Autor' });
+FeedbackReports.belongsTo(Usuarios, { foreignKey: 'id_usuario_resolucion', as: 'Resolutor' });
+FeedbackReports.belongsTo(Ambitos, { foreignKey: 'id_ambito', as: 'Ambito' });
+
+// ActiveSessions Model (Monitoreo de sesiones activas en tiempo real)
+const ActiveSessions = sequelize.define('Active_Sessions', {
+  id_sesion: {
+    type: DataTypes.UUID,
+    defaultValue: () => uuidv7(),
+    primaryKey: true,
+    allowNull: false
+  },
+  id_usuario: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    references: {
+      model: Usuarios,
+      key: 'id_usuario'
+    },
+    onDelete: 'CASCADE'
+  },
+  ip_address: {
+    type: DataTypes.STRING(100),
+    allowNull: true
+  },
+  user_agent: {
+    type: DataTypes.STRING(500),
+    allowNull: true
+  },
+  dispositivo: {
+    type: DataTypes.STRING(100),
+    allowNull: true
+  },
+  ultima_ruta: {
+    type: DataTypes.STRING(255),
+    allowNull: true
+  },
+  id_ambito: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: {
+      model: Ambitos,
+      key: 'id_ambito'
+    },
+    onDelete: 'SET NULL'
+  },
+  primera_conexion: {
+    type: DataTypes.DATE,
+    allowNull: false,
+    defaultValue: DataTypes.NOW
+  },
+  ultimo_acceso: {
+    type: DataTypes.DATE,
+    allowNull: false,
+    defaultValue: DataTypes.NOW
+  }
+}, {
+  tableName: 'Active_Sessions',
+  indexes: [
+    { name: 'idx_active_sessions_ultimo_acceso', fields: ['ultimo_acceso'] },
+    { name: 'idx_active_sessions_id_usuario', fields: ['id_usuario'] },
+    { name: 'idx_active_sessions_id_ambito', fields: ['id_ambito'] }
+  ]
+});
+
+ActiveSessions.belongsTo(Usuarios, { foreignKey: 'id_usuario', as: 'Usuario' });
+Usuarios.hasMany(ActiveSessions, { foreignKey: 'id_usuario', as: 'Sesiones' });
+
+ActiveSessions.belongsTo(Ambitos, { foreignKey: 'id_ambito', as: 'Ambito' });
+Ambitos.hasMany(ActiveSessions, { foreignKey: 'id_ambito', as: 'Sesiones' });
+
 module.exports = {
   sequelize,
   Sedes,
@@ -1906,7 +2052,9 @@ module.exports = {
   Ambitos,
   UsuarioAmbitos,
   Workflows,
-  WorkflowEstados
+  WorkflowEstados,
+  FeedbackReports,
+  ActiveSessions
 };
 
 

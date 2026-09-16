@@ -4,6 +4,7 @@ const https = require('https');
 const { JWT_SECRET } = require('../../config/jwt');
 const { Usuarios, Ambitos } = require('../../models/index');
 const { asyncHandler } = require('../../middlewares/errorHandler');
+const sessionTracker = require('../../services/sessionTracker.service');
 
 function getMicrosoftKeys() {
   return new Promise((resolve, reject) => {
@@ -134,6 +135,9 @@ const loginAzure = asyncHandler(async (req, res) => {
     JWT_SECRET,
     { expiresIn: '24h' }
   );
+
+  // Registrar sesión inicial asíncronamente
+  sessionTracker.recordActivity(user.id_usuario, req, { currentRoute: '/' }).catch(() => {});
 
   res.json({
     token: localToken,

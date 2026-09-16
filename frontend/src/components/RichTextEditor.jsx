@@ -11,17 +11,11 @@ export default function RichTextEditor({
 }) {
   const editorRef = useRef(null);
   const [showColorPicker, setShowColorPicker] = useState(false);
-  const isInternalChange = useRef(false);
-
   // Auto-save state
   const [saveStatus, setSaveStatus] = useState('idle');
   const [lastSavedTime, setLastSavedTime] = useState(null);
   const saveTimerRef = useRef(null);
-  const latestContentRef = useRef(value || '');
-
-  useEffect(() => {
-    latestContentRef.current = value || '';
-  }, [value]);
+  const latestContentRef = useRef(null);
 
   // Cleanup auto-save timer on unmount
   useEffect(() => {
@@ -32,14 +26,12 @@ export default function RichTextEditor({
     };
   }, []);
 
-  // Load and sync value, preventing cursor jumping
+  // Load and sync value, preventing cursor jumping on user input
   useEffect(() => {
-    if (editorRef.current && editorRef.current.innerHTML !== value) {
-      if (isInternalChange.current) {
-        isInternalChange.current = false;
-      } else {
-        editorRef.current.innerHTML = value || '';
-      }
+    const normalizedValue = value || '';
+    if (editorRef.current && normalizedValue !== latestContentRef.current) {
+      editorRef.current.innerHTML = normalizedValue;
+      latestContentRef.current = normalizedValue;
     }
   }, [value]);
 
@@ -66,8 +58,10 @@ export default function RichTextEditor({
 
   const handleInput = () => {
     if (editorRef.current) {
-      const html = editorRef.current.innerHTML;
-      isInternalChange.current = true;
+      let html = editorRef.current.innerHTML;
+      if (html === '<br>' || html === '<p><br></p>' || html === '<div><br></div>') {
+        html = '';
+      }
       latestContentRef.current = html;
       onChange(html);
       triggerAutoSave(html);

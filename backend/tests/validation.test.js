@@ -131,6 +131,33 @@ describe('Payload Validation Schemas (Joi)', () => {
       const { error } = projectCreateSchema.validate(capexProjectWithCode);
       expect(error).toBeUndefined();
     });
+
+    it('debería permitir crear y actualizar proyecto sin partner / socio tecnológico (id_proveedor opcional, null o vacío)', () => {
+      const projectWithoutPartner = {
+        id_proyecto: 'PRJ-2026-005',
+        nombre_proyecto: 'Proyecto Sin Partner',
+        descripcion: 'Test partner opcional',
+        id_pm: 1,
+        id_sede: 2,
+        fecha_inicio: '2026-07-06'
+      };
+
+      // Create: sin campo
+      expect(projectCreateSchema.validate(projectWithoutPartner).error).toBeUndefined();
+      // Create: con null
+      expect(projectCreateSchema.validate({ ...projectWithoutPartner, id_proveedor: null }).error).toBeUndefined();
+      // Create: con cadena vacía ''
+      expect(projectCreateSchema.validate({ ...projectWithoutPartner, id_proveedor: '' }).error).toBeUndefined();
+
+      // Update: sin campo
+      expect(projectUpdateSchema.validate({ nombre_proyecto: 'Nombre Editado' }).error).toBeUndefined();
+      // Update: con null
+      expect(projectUpdateSchema.validate({ id_proveedor: null }).error).toBeUndefined();
+      // Update: con cadena vacía ''
+      expect(projectUpdateSchema.validate({ id_proveedor: '' }).error).toBeUndefined();
+      // Update: con id válido
+      expect(projectUpdateSchema.validate({ id_proveedor: 10 }).error).toBeUndefined();
+    });
   });
 
   describe('Invoice Create Schema', () => {
@@ -184,10 +211,30 @@ describe('Payload Validation Schemas (Joi)', () => {
       expect(error).toBeUndefined();
     });
 
-    it('debería fallar si items está vacío', () => {
+    it('debería validar correctamente un array de facturas en la clave facturas', () => {
+      const validBatchFacturas = {
+        facturas: [
+          {
+            id_proyecto: 'PRJ-2026-001',
+            concepto: 'Cuota 1/2',
+            fecha_factura: '2026-07-23',
+            importe: 300,
+            estado: 'PENDIENTE_DE_RECIBIR'
+          }
+        ]
+      };
+      const { error } = invoiceBatchCreateSchema.validate(validBatchFacturas);
+      expect(error).toBeUndefined();
+    });
+
+    it('debería fallar si items está vacío o no se proporciona ninguna lista', () => {
       const emptyBatch = { items: [] };
       const { error } = invoiceBatchCreateSchema.validate(emptyBatch);
       expect(error).toBeDefined();
+
+      const emptyObject = {};
+      const { error: errEmpty } = invoiceBatchCreateSchema.validate(emptyObject);
+      expect(errEmpty).toBeDefined();
     });
   });
 

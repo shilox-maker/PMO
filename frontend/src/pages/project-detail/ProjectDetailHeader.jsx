@@ -14,7 +14,7 @@ export default function ProjectDetailHeader({
 }) {
   const { t } = useTranslation();
   const isReadOnly = currentPm?.perfil === 'SOLO_LECTURA';
-  const canDelete = !isReadOnly && currentPm && (currentPm.perfil === 'ADMINISTRADOR' || currentPm.perfil === 'DIRECTOR' || project?.id_pm === currentPm.id_usuario);
+  const canDelete = !isReadOnly && currentPm && (['ADMINISTRADOR', 'DIRECTOR_GENERAL', 'DIRECTOR'].includes(currentPm.perfil) || project?.id_pm === currentPm.id_usuario);
 
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 24, marginBottom: 24 }}>

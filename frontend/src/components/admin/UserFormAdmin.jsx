@@ -113,9 +113,10 @@ export default function UserFormAdmin({
             onChange={(e) => setUserForm(prev => ({ ...prev, perfil: e.target.value }))}
             className="user-select"
           >
-            <option value="PM">PM (Gestor Técnico)</option>
-            <option value="DIRECTOR">DIRECTOR (Control Ejecutivo)</option>
-            <option value="ADMINISTRADOR">ADMINISTRADOR (Acceso Total)</option>
+            <option value="PM">{t('usersAdmin.rolePmOption', 'PM (Gestor Técnico)')}</option>
+            <option value="DIRECTOR">{t('usersAdmin.roleDirectorOption', 'DIRECTOR (Dirección Departamental)')}</option>
+            <option value="DIRECTOR_GENERAL">{t('usersAdmin.roleDirectorGeneralOption', 'DIRECTOR_GENERAL (Dirección General)')}</option>
+            <option value="ADMINISTRADOR">{t('usersAdmin.roleAdminOption', 'ADMINISTRADOR (Acceso Total)')}</option>
             <option value="SOLO_LECTURA">{t('usersAdmin.roleReadOnlyOption', 'SOLO_LECTURA (Solo Lectura)')}</option>
           </select>
         </div>

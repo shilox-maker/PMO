@@ -24,14 +24,14 @@ const scopeMiddleware = async (req, res, next) => {
     req.currentUser = user;
     const userAmbitos = user.Ambitos || [];
     const userAmbitoIds = userAmbitos.map(a => Number(a.id_ambito));
-    const isAdminOrDirector = ['ADMINISTRADOR', 'DIRECTOR'].includes(user.perfil);
-    const effectiveUserAmbitoIds = (!isAdminOrDirector && userAmbitoIds.length === 0) ? [1] : userAmbitoIds;
+    const isGlobalScopeUser = ['ADMINISTRADOR', 'DIRECTOR_GENERAL'].includes(user.perfil);
+    const effectiveUserAmbitoIds = (!isGlobalScopeUser && userAmbitoIds.length === 0) ? [1] : userAmbitoIds;
 
     const rawHeader = req.headers['x-ambito-id'] || req.headers['x-ambito-code'];
 
     // 1. Si solicita Vista Global ('ALL')
     if (rawHeader && String(rawHeader).toUpperCase() === 'ALL') {
-      if (!isAdminOrDirector) {
+      if (!isGlobalScopeUser) {
         console.warn(`[ScopeSecurity] Intento de acceso denegado: Usuario ${user.id_usuario} (${user.perfil}) intentó acceder a Vista Global ('ALL') sin permisos.`);
         return res.status(403).json({ error: 'Acceso denegado. No tienes permisos para acceder a la vista global.' });
       }
@@ -54,7 +54,7 @@ const scopeMiddleware = async (req, res, next) => {
         return res.status(404).json({ error: 'El ámbito solicitado no existe o está inactivo.' });
       }
 
-      const isAuthorized = isAdminOrDirector || effectiveUserAmbitoIds.includes(Number(targetAmbito.id_ambito));
+      const isAuthorized = isGlobalScopeUser || effectiveUserAmbitoIds.includes(Number(targetAmbito.id_ambito));
       if (!isAuthorized) {
         console.warn(`[ScopeSecurity] Intento de acceso denegado: Usuario ${user.id_usuario} (${user.perfil}) intentó acceder al ámbito ${targetAmbito.id_ambito} (${targetAmbito.code}) sin autorización.`);
         return res.status(403).json({ error: 'Acceso denegado. No tienes permisos para acceder a este ámbito.' });
@@ -62,15 +62,15 @@ const scopeMiddleware = async (req, res, next) => {
 
       req.currentAmbitoId = targetAmbito.id_ambito;
       req.currentAmbitoCode = targetAmbito.code;
-      req.userAmbitoIds = isAdminOrDirector ? 'ALL' : effectiveUserAmbitoIds;
+      req.userAmbitoIds = isGlobalScopeUser ? 'ALL' : effectiveUserAmbitoIds;
       return next();
     }
 
     // 3. Fallback: Sin cabecera explícita
     if (effectiveUserAmbitoIds.length > 0) {
       req.currentAmbitoId = effectiveUserAmbitoIds[0];
-      req.userAmbitoIds = isAdminOrDirector ? 'ALL' : effectiveUserAmbitoIds;
-    } else if (isAdminOrDirector) {
+      req.userAmbitoIds = isGlobalScopeUser ? 'ALL' : effectiveUserAmbitoIds;
+    } else if (isGlobalScopeUser) {
       req.currentAmbitoId = 'ALL';
       req.userAmbitoIds = 'ALL';
     } else {

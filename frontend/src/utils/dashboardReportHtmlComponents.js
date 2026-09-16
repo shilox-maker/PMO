@@ -42,7 +42,7 @@ export const renderProjectCard = (project, comments = [], directionComments = []
   const tr = t || ((key, opts) => key);
   const calc = project.calculations || {};
   const budgetInitial = parseFloat(project.budget_inicial) || 0;
-  const gastoTotal = calc.gasto_comprometido || 0;
+  const gastoTotal = calc.gasto_comprometido || calc.consumo_real || 0;
   const budgetOverrun = gastoTotal > budgetInitial;
   const budgetPercent = budgetInitial > 0 ? ((gastoTotal / budgetInitial) * 100).toFixed(1) : 0;
 

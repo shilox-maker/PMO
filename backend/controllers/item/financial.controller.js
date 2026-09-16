@@ -25,7 +25,7 @@ const createInvoice = asyncHandler(async (req, res) => {
 });
 
 const createBatchInvoices = asyncHandler(async (req, res) => {
-  const { facturas } = req.body;
+  const facturas = req.body.items || req.body.facturas;
   if (!facturas || !Array.isArray(facturas) || facturas.length === 0) {
     return res.status(400).json({ error: 'Se requiere una lista no vacía de facturas.' });
   }

@@ -5,7 +5,7 @@ const { asyncHandler } = require('../../middlewares/errorHandler');
 const isUserDirectorOrAdmin = async (userId) => {
   if (!userId) return false;
   const user = await Usuarios.findByPk(userId);
-  return user && (user.perfil === 'ADMINISTRADOR' || user.perfil === 'DIRECTOR');
+  return user && ['ADMINISTRADOR', 'DIRECTOR_GENERAL', 'DIRECTOR'].includes(user.perfil);
 };
 
 // --- COMENTARIOS DE DIRECCIÓN ---

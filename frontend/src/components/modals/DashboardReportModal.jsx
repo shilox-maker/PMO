@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 export default function DashboardReportModal({ isOpen, onClose, projects, getAuthHeaders }) {
   const { t, i18n } = useTranslation();
   const { currentPm } = useAuth();
-  const canSeeDireccion = currentPm && (currentPm.perfil === 'ADMINISTRADOR' || currentPm.perfil === 'DIRECTOR');
+  const canSeeDireccion = currentPm && ['ADMINISTRADOR', 'DIRECTOR_GENERAL', 'DIRECTOR'].includes(currentPm.perfil);
 
   const [loading, setLoading] = useState(false);
   const [highlightDate, setHighlightDate] = useState('');

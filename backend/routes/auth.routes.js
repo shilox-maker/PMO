@@ -23,6 +23,8 @@ const loginLimiter = rateLimit({
 router.post('/login', loginLimiter, authController.login);
 router.post('/login/azure', loginLimiter, authController.loginAzure);
 router.get('/auth/verify', authController.verify);
+router.post('/auth/heartbeat', authController.heartbeat);
+router.post('/auth/logout', authController.logout);
 router.put('/users/me/change-password', authController.changePassword);
 router.patch('/users/me/language', authController.updateLanguage);
 

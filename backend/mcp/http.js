@@ -90,7 +90,7 @@ function registerMcpHttpRoutes(app) {
       return res.status(404).json({ error: 'Sesión MCP no encontrada o expirada' });
     }
 
-    await session.transport.handlePostMessage(req, res);
+    await session.transport.handlePostMessage(req, res, req.body);
   });
 }
 

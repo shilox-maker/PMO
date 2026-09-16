@@ -7,6 +7,7 @@ const { createPortfolio, updatePortfolio, deletePortfolio, createPortfolioBudget
 const { getTiposCapex, createTipoCapex, updateTipoCapex, deleteTipoCapex, createSubtipoCapex, updateSubtipoCapex, deleteSubtipoCapex } = require('./admin/capex.controller');
 const { getTiposFactura, createTipoFactura, updateTipoFactura, deleteTipoFactura } = require('./admin/invoiceTypes.controller');
 const { getStatus: getMaintenanceStatus, updateStatus: updateMaintenanceStatus } = require('./admin/maintenance.controller');
+const { getActiveSessions, closeSession } = require('./admin/sessions.controller');
 
 module.exports = {
   createSede,
@@ -49,5 +50,7 @@ module.exports = {
   updateTipoFactura,
   deleteTipoFactura,
   getMaintenanceStatus,
-  updateMaintenanceStatus
+  updateMaintenanceStatus,
+  getActiveSessions,
+  closeSession
 };

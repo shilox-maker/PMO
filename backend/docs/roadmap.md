@@ -3,7 +3,8 @@
 ## 🎈 0. Ideas Felices
 *(Sin ideas felices pendientes)*
 ## 💡 1. Bandeja de Entrada (Ideas en bruto)
-*(Sin ideas en bruto pendientes)*
+- [ ] **BUG-14**: Modifico el alcance y no lo guarda
+
 
 ## 🔍 2. En Análisis / Especificación
 *(Sin especificaciones en análisis)*
@@ -12,11 +13,124 @@
 *(Sin especificaciones listas para codificar)*
 
 ## 📦 4. Implementadas
-*(Sin especificaciones en implementadas)*
+- [x] **BUG-20**: Error "Se requiere una lista no vacía de facturas" al confirmar la generación de cobros/facturas recurrentes
+  - **Análisis Técnico:**
+    1. **Diagnóstico del problema:** Al confirmar la creación en lote de cuotas recurrentes desde la ventana modal de previsualización ([InvoiceModal.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/components/modals/InvoiceModal.jsx)), el frontend realizaba un `POST /api/invoices/batch` enviando el listado bajo la propiedad `{ items: itemsToCreate }`. Mientras que el middleware de validación Joi (`invoiceBatchCreateSchema`) validaba `items`, el controlador de backend ([financial.controller.js](file:///c:/PruebasIA/Proyectos/PMO-1/backend/controllers/item/financial.controller.js)) intentaba desestructurar exclusivamente `const { facturas } = req.body;`. Al ser `facturas` igual a `undefined`, el backend rechazaba la petición con HTTP 400 (`"Se requiere una lista no vacía de facturas."`) impidiendo el guardado en bloque.
+    2. **Solución Implementada:**
+       - **Backend (`financial.controller.js`):** Se adaptó `createBatchInvoices` para aceptar indistintamente `req.body.items || req.body.facturas`, garantizando total interoperabilidad con el frontend.
+       - **Validación Joi (`invoice.validation.js`):** Se flexibilizó `invoiceBatchCreateSchema` permitiendo tanto `items` como `facturas` mediante validación disyuntiva `.or('items', 'facturas')`.
+       - **Tests Unitarios e Integración:**
+         - En `validation.test.js`: Pruebas de validación de esquema tanto con `items` como con `facturas` y rechazo de payloads vacíos.
+         - En `api.test.js`: Nueva suite de integración `Invoices and Recurring Batch Endpoints` verificando la creación de lotes recurrentes con `items` y `facturas`, auto-generación correlativa de IDs `FAC-YYYY-XXX` y persistencia en base de datos.
+    3. **Tests y Verificación:**
+       - Suite completa de backend (16 suites, 154 tests) superada al 100%.
+       - Build de producción de frontend completado sin errores.
+  - **Archivos Modificados:** `backend/controllers/item/financial.controller.js`, `backend/middlewares/validations/invoice.validation.js`, `backend/tests/validation.test.js`, `backend/tests/api.test.js`, `backend/docs/roadmap.md`.
+- [x] **FEATURE-84**: Tabla de Contactos de Partner con Buscador Multi-campo y Botón de Nuevo en Ficha 360°
+  - **Análisis Técnico:**
+    1. **Diagnóstico y Motivación:** En la Ficha 360° de Partner ([Vendor360.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/pages/Vendor360.jsx)), la sección de contactos se renderizaba como tarjetas apiladas verticalmente en la columna lateral derecha. En proveedores con varios contactos registrados, la lista alargaba excesivamente la página y descompensaba el layout visual.
+    2. **Solución Implementada:**
+       - **Componente de Tabla (`VendorContactsTable.jsx`):** Se transformó la sección de contactos en una tabla interactiva con estilo glassmorphism M3 (`m3-table-wrapper` / `m3-table`), con cabeceras ordenables para `Nombre`, `Puesto / Cargo`, `Teléfono` y `Email`, y columna de `Acciones` (Editar y Eliminar con confirmación previa).
+       - **Buscador Multi-campo en Tiempo Real:** Barra de búsqueda integrada en la cabecera que filtra instantáneamente por coincidencia sobre cualquiera de los 4 campos (`nombre + apellidos`, `puesto`, `telefono`, `email`) con botón de limpieza rápida (`✕`) y estado para búsquedas sin resultados.
+       - **Botón "Nuevo Contacto":** Botón de acción rápida con icono `Plus` en la cabecera de la tabla para dar de alta contactos de forma inmediata mediante `AddVendorContactModal` (restringido a usuarios con permisos de escritura `canWrite`).
+       - **Reorganización del Layout 360°:** `VendorContactsTable` pasa a la columna principal izquierda junto a Proyectos Administrados, Incidencias y Lecciones Aprendidas. La columna lateral derecha se independiza en `VendorGeneralInfoCard.jsx` e incorpora una tarjeta con métricas de resumen (total proyectos, contactos, incidencias y lecciones).
+       - **Internacionalización (i18n):** Sincronización de traducciones en `es.json`, `en.json` y `pt.json`.
+    3. **Tests y Verificación:**
+       - Compilación de frontend (`npm run build`) completada con éxito.
+       - Suite completa de backend (15 suites, 143 tests) ejecutada y superada al 100%.
+  - **Archivos Modificados:** `frontend/src/components/vendor/VendorContactsTable.jsx`, `frontend/src/components/vendor/VendorGeneralInfoCard.jsx`, `frontend/src/pages/Vendor360.jsx`, `frontend/src/locales/es.json`, `frontend/src/locales/en.json`, `frontend/src/locales/pt.json`, `backend/docs/roadmap.md`.
+
+- [x] **BUG-17**: Corrección de Gasto Comprometido vs Gasto Real en Facturas de Proyecto
+  - **Análisis Técnico:**
+    1. **Diagnóstico del problema:** En la pestaña de Finanzas de la ficha de proyecto ([ProjectFinanzasTab.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/pages/project-detail/tabs/ProjectFinanzasTab.jsx)), la tarjeta **"Facturado / Comprometido"** renderizaba `calc.total_facturado` (que únicamente sumaba las facturas con estado `RECIBIDA`), por lo que al registrar facturas en estado `PENDIENTE_DE_RECIBIR` (como hitos de gasto previstos de 20.000 €), el importe no se incrementaba. Asimismo, la tarjeta **"Gasto Real (Facturas Recibidas)"** renderizaba `calc.total_pagado` (propiedad inexistente en backend `automations.js`), quedando permanentemente a `0,00 €`.
+    2. **Solución Implementada:**
+       - **Backend (`automations.js`):** Se enriquecieron `getProjectCalculations` y `getProjectsCalculationsBatch` para retornar formalmente las propiedades canónicas y sus alias:
+         - `gasto_comprometido` / `consumo_real` / `total_comprometido` / `gasto_total_facturas`: Suma de **todas las facturas registradas** (`RECIBIDA` + `PENDIENTE_DE_RECIBIR`).
+         - `gasto_real` / `total_facturado` / `total_recibido` / `total_pagado`: Suma de las **facturas recibidas** (`RECIBIDA`).
+         - `total_pendiente`: Suma de facturas pendientes de recibir (`PENDIENTE_DE_RECIBIR`).
+         - `presupuesto_disponible`: `budget_actualizado - consumo_real`.
+         - `gastoEjecutadoPorcentaje`: Porcentaje de consumo sobre budget actualizado.
+       - **Frontend (`ProjectFinanzasTab.jsx`):** Se actualizó el mapeo de las tarjetas KPI:
+         - Tarjeta 3: Mapeada a `calc.consumo_real ?? calc.gasto_comprometido ?? 0` con etiqueta localizada `"Gasto Comprometido"`.
+         - Tarjeta 4: Mapeada a `calc.total_facturado ?? calc.gasto_real ?? 0` con etiqueta localizada `"Gasto Real (Facturas Recibidas)"`.
+       - **Internacionalización (`es.json`, `en.json`, `pt.json`):** Sincronización de traducciones en `financeTab.invoicedCommitted` y `financeTab.realSpent`.
+       - **Plantillas de Reportes (`reportHtmlSections.js`, `dashboardReportHtmlComponents.js`, `dashboardReportGenerator.js`, `emailReportBuilder.js`):** Blindaje defensivo con fallbacks automáticos (`calc.gasto_comprometido || calc.consumo_real || 0`).
+    3. **Tests y Verificación:**
+       - Suite `backend/tests/financial.test.js` ampliada con aserciones exhaustivas tanto para cálculo individual como por lotes.
+       - Suite completa de 15 test suites y 143 tests en backend superada al 100%.
+       - Build de producción de frontend completado sin errores.
+  - **Archivos Modificados:** `backend/models/automations.js`, `backend/tests/financial.test.js`, `frontend/src/pages/project-detail/tabs/ProjectFinanzasTab.jsx`, `frontend/src/locales/es.json`, `frontend/src/locales/en.json`, `frontend/src/locales/pt.json`, `frontend/src/utils/reportHtmlSections.js`, `frontend/src/utils/dashboardReportHtmlComponents.js`, `frontend/src/utils/dashboardReportGenerator.js`, `frontend/src/utils/emailReportBuilder.js`, `backend/docs/roadmap.md`.
+- [x] **BUG-19**: Comprobar duplicados al crear/editar contactos de empresa (validar email único por proveedor)
+  - **Análisis Técnico:**
+    1. **Diagnóstico del problema:** Al crear (`POST /api/contacts`) o editar (`PUT /api/contacts/:id_contacto`) contactos de proveedor, el sistema no validaba si el correo electrónico ya pertenecía a otro contacto registrado dentro de la misma empresa (`id_proveedor`), permitiendo crear contactos duplicados y provocando inconsistencias en la ficha del partner.
+    2. **Solución Implementada:**
+       - En [vendorController.js](file:///c:/PruebasIA/Proyectos/PMO-1/backend/controllers/vendorController.js):
+         - `createContact`: Se añadió validación de campos obligatorios y normalización del correo (`trim().toLowerCase()`). Se verifica con Sequelize contra `ContactosProveedor` que no exista ningún contacto registrado con el mismo `id_proveedor` y correo. Si ya existe, se deniega la petición con HTTP 400 y mensaje `"Ya existe un contacto con este correo electrónico para este proveedor."`.
+         - `updateContact`: Se valida que al modificar el email, no coincida con el correo de otro contacto existente en el mismo proveedor (`id_contacto != id_contacto_actual`), denegando la actualización con HTTP 400 en caso de duplicidad.
+       - En [AddVendorContactModal.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/components/modals/AddVendorContactModal.jsx): El modal captura automáticamente el error devuelto por la API y lo muestra al usuario de forma clara sin cerrar el formulario.
+    3. **Tests y Verificación:**
+       - Suite `backend/tests/api.test.js` ampliada con 3 nuevos casos de prueba validando: (a) rechazo con HTTP 400 por duplicidad de email insensible a mayúsculas/espacios para el mismo proveedor, (b) aceptación de contacto con el mismo email en un proveedor distinto, y (c) rechazo de actualización a un email duplicado pero aceptación al mantener el email propio.
+       - Suite completa de 15 test suites y 143 tests en backend ejecutada y superada con éxito (100%).
+       - Build de producción de frontend completado sin errores.
+  - **Archivos Modificados:** `backend/controllers/vendorController.js`, `backend/tests/api.test.js`, `backend/docs/roadmap.md`.
+
+- [x] **FEATURE-83**: Segregación de Confidencialidad Departamental por Ámbito y Nuevo Perfil `DIRECTOR_GENERAL`
+  - **Análisis Técnico:**
+    1. **Seguridad Backend y Zero-Trust:** Se desacopló la variable `isAdminOrDirector` en dos conceptos diferenciados:
+       - `isGlobalScopeUser`: (`ADMINISTRADOR` y `DIRECTOR_GENERAL`), únicos autorizados a solicitar `X-Ambito-Id: ALL` (Vista Global) y a navegar o transferir proyectos por cualquier ámbito sin estar explícitamente asociados en `Usuario_Ambitos`.
+       - `DIRECTOR` (Departamental): Queda estrictamente restringido a los ámbitos autorizados configurados en su ficha (`Usuario_Ambitos`), devolviendo `403 Forbidden` si intenta acceder a la vista global o a proyectos de departamentos ajenos. Mantiene dentro de sus ámbitos plenas capacidades ejecutivas (Muro de notas de dirección, informes ejecutivos, dashboards).
+    2. **Base de Datos y Modelos:** Migración `22_add_director_general_perfil.js` para actualizar el constraint `CK_Usuarios_perfil` en MSSQL y sincronización en `models/index.js` y `autoSchema.js`.
+    3. **Frontend y Administración:** Sincronización en `AuthContext.jsx`, `UserMenuDropdown.jsx`, `AmbitoSelectionModal.jsx`, `UserFormAdmin.jsx` y `UsersAdmin.jsx` con soporte i18n trilingüe (ES, EN, PT) y nuevo badge púrpura (`badge-purple`).
+    4. **Tests:** Suite automatizada dedicada `backend/tests/directorGeneralScopeSecurity.test.js` con 13 tests de aislamiento y permisos ejecutivos pasando al 100%.
+  - **Archivos Afectados:** `backend/migrations/22_add_director_general_perfil.js`, `backend/models/index.js`, `backend/autoSchema.js`, `backend/middlewares/scopeMiddleware.js`, `backend/controllers/ambitosController.js`, `backend/controllers/admin/user.controller.js`, `backend/controllers/project/projectWrite.controller.js`, `backend/controllers/project/projectRead.controller.js`, `backend/controllers/item/directionComment.controller.js`, `backend/controllers/meta/dashboard.controller.js`, `backend/tests/directorGeneralScopeSecurity.test.js`, `frontend/src/context/AuthContext.jsx`, `frontend/src/components/UserMenuDropdown.jsx`, `frontend/src/components/modals/AmbitoSelectionModal.jsx`, `frontend/src/components/admin/UserFormAdmin.jsx`, `frontend/src/components/admin/UsersAdmin.jsx`, `frontend/src/App.jsx`, `frontend/src/pages/Projects.jsx`, `frontend/src/pages/ProjectDetail.jsx`, `frontend/src/pages/project-detail/ProjectDetailHeader.jsx`, `frontend/src/components/modals/ReportModal.jsx`, `frontend/src/components/modals/DashboardReportModal.jsx`, `frontend/src/components/modals/CommandPaletteModal.jsx`, `frontend/src/index.css`, `frontend/src/locales/es.json`, `frontend/src/locales/en.json`, `frontend/src/locales/pt.json`, `CHANGELOG.md`, `backend/docs/roadmap.md`.
+
+- [x] **BUG-16**: Al guardar un tag aparece un error "fetchMetadata" y luego parece que lo crea
+  - **Análisis Técnico:**
+    1. **Diagnóstico del problema:**
+       - En [ProjectDetail.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/pages/ProjectDetail.jsx#L206-L222), la función `handleUpdateProject` llama a `executeUpdateProject(fieldsToUpdate)` (petición `PUT /api/projects/:projectId`), la cual guarda correctamente los tags en backend y responde con HTTP 200 OK.
+       - En el bloque de resolución `.then()`, se llama a `fetchProjectData()` (que dispara en paralelo la petición `GET /api/projects/:projectId` para recargar el proyecto) y justo a continuación a `fetchMetadata()`.
+       - `fetchMetadata` no existe ni está definida en el ámbito de [ProjectDetail.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/pages/ProjectDetail.jsx) (el contexto [MetadataContext.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/context/MetadataContext.jsx) expone `refreshMetadata`, pero en `ProjectDetail.jsx` no se desestructuró de `useMetadata()`).
+       - Esto provocaba una excepción síncrona `ReferenceError: fetchMetadata is not defined` capturada por el `.catch(err => alert(err.message))`.
+       - El diálogo modal síncrono nativo `window.alert()` bloqueaba el hilo de ejecución de la interfaz hasta que el usuario pulsaba "Aceptar". Durante ese bloqueo, la respuesta de `GET /api/projects/:projectId` permanecía en cola hasta que el alert se cerraba, momento en el que el estado de React se actualizaba y el tag se mostraba añadido en pantalla.
+    2. **Solución Implementada:**
+       - En [ProjectDetail.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/pages/ProjectDetail.jsx#L52-L61): Se desestructuró `refreshMetadata` desde `useMetadata()`.
+       - En [ProjectDetail.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/pages/ProjectDetail.jsx#L216-L222): Se sustituyó `fetchMetadata()` por `if (refreshMetadata) refreshMetadata();`.
+    3. **Tests y Verificación:**
+       - Compilación de frontend validada (`npm run build`) sin errores.
+       - Suite completa de tests de backend ejecutada y superada con éxito (13 suites, 119 tests).
+  - **Archivos Modificados:** `frontend/src/pages/ProjectDetail.jsx`, `backend/docs/roadmap.md`.
 
 
 ## 🧪 5. En Testeo / Pruebas
-*(Sin especificaciones en testeo)*
+- [ ] **BUG-18**: Al meter un comentario desde dentro de un proyecto, se guarda correctamente pero no se vacía el campo
+  - **Análisis Técnico:**
+    1. **Diagnóstico del problema:**
+       - En [RichTextEditor.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/components/RichTextEditor.jsx), el componente mantenía una bandera de referencia `isInternalChange` para evitar que el cursor del navegador saltara durante la escritura del usuario.
+       - Al escribir un comentario (`handleInput`), `isInternalChange.current` se marcaba en `true` y se disparaba `onChange(html)` actualizando el estado `newCommentText` en [ProjectDetail.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/pages/ProjectDetail.jsx).
+       - En el re-render subsiguiente de React, `editorRef.current.innerHTML !== value` resultaba `false` porque el DOM ya contenía el texto tecleado, por lo que el bloque `useEffect` no se ejecutaba y `isInternalChange.current` quedaba permanentemente bloqueado en `true`.
+       - Al pulsar "Publicar Comentario", `handleAddComment()` o `handleAddDirectionComment()` guardaban con éxito el comentario y reseteaban el estado invocando `setNewCommentText('')`.
+       - Al recibir `value = ''`, el `useEffect` detectaba la diferencia (`editorRef.current.innerHTML !== ''`), pero debido a que `isInternalChange.current` continuaba en `true`, el componente solo reseteaba la bandera a `false` y omitía intencionalmente `editorRef.current.innerHTML = value || ''`, dejando intacto el texto en pantalla y provocando una desincronización total entre React y el DOM.
+    2. **Solución Implementada:**
+       - En [RichTextEditor.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/components/RichTextEditor.jsx): Se eliminó la bandera `isInternalChange` y se implementó una sincronización unidireccional limpia mediante `latestContentRef`.
+       - Cuando el prop `value` cambia externamente respecto al último contenido emitido (`value !== latestContentRef.current`), se actualiza inmediatamente `editorRef.current.innerHTML = normalizedValue` y se sincroniza la referencia, garantizando que tanto el reseteo a `''` tras publicar como la carga de textos en edición vacíen o actualicen el campo de forma instantánea.
+       - Se añadió normalización en `handleInput` para limpiar etiquetas residuales (`<br>`, `<p><br></p>`, `<div><br></div>`) a cadena vacía, permitiendo que la pseudoclase `:empty:before` muestre correctamente el placeholder cuando el campo está vacío.
+    3. **Tests y Verificación:**
+       - Build de frontend validado exitosamente sin errores de compilación ni de linting.
+       - Suite completa de tests unitarios y de integración en backend ejecutada al 100%.
+  - **Archivos Modificados:** `frontend/src/components/RichTextEditor.jsx`, `backend/docs/roadmap.md`.
+- [ ] **BUG-15**: El partner tecnológico es opcional en la creación pero obligatorio en la edición (debe ser siempre opcional)
+  - **Análisis Técnico:**
+    1. **Diagnóstico del problema:** El backend ya admitía `id_proveedor` como opcional y con valor `null` tanto en el modelo Sequelize (`Proyectos.id_proveedor` tiene `allowNull: true`) como en los esquemas Joi (`projectCreateSchema` y `projectUpdateSchema` tienen `.allow(null).optional()`). La obligatoriedad provenía exclusivamente de validaciones y atributos HTML en el frontend:
+       - En `ProjectEditModal.jsx` (líneas 241 y 246): El selector `<select name="id_proveedor">` contenía el atributo `required` incondicional y la etiqueta `Socio Tecnológico *`, impidiendo guardar cambios de proyecto si no se asignaba un socio tecnológico.
+       - En `CreateProjectModal.jsx` (líneas 375 y 380): El selector contenía `required={!newProject.es_iniciativa_ligera}` y la etiqueta `Socio Tecnológico *`, obligando a seleccionar partner en todos los proyectos estándar.
+    2. **Solución Implementada:**
+       - En `ProjectEditModal.jsx`: Se eliminó el asterisco `*` de la etiqueta y se quitó el atributo `required` del selector `<select name="id_proveedor">`.
+       - En `CreateProjectModal.jsx`: Se eliminó el asterisco `*` de la etiqueta y se retiró el atributo `required={!newProject.es_iniciativa_ligera}` para que la selección de socio sea siempre opcional en cualquier tipo de proyecto.
+       - En `validation.test.js`: Se añadió una prueba unitaria específica verificando que la creación y edición de proyectos admiten `id_proveedor` no definido, `null` o como cadena vacía.
+    3. **Tests y Verificación:**
+       - Suite completa de 13 test suites y 119 tests unitarios/integración en backend pasando al 100%.
+  - **Archivos Afectados:** `frontend/src/components/modals/ProjectEditModal.jsx`, `frontend/src/components/modals/CreateProjectModal.jsx`, `backend/tests/validation.test.js`, `backend/docs/roadmap.md`.
+
 
 
 ## 🚀 6. Pendiente de Subir (Listo para Git)

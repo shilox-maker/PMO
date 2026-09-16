@@ -9,10 +9,10 @@ const getAmbitosUsuario = async (req, res) => {
     if (!user) {
       return res.status(401).json({ error: 'Usuario no autenticado.' });
     }
-    const isAdminOrDirector = ['ADMINISTRADOR', 'DIRECTOR'].includes(user.perfil);
+    const isGlobalScopeUser = ['ADMINISTRADOR', 'DIRECTOR_GENERAL'].includes(user.perfil);
 
     let ambitos = [];
-    if (isAdminOrDirector) {
+    if (isGlobalScopeUser) {
       ambitos = await Ambitos.findAll({
         where: { activo: true },
         order: [['id_ambito', 'ASC']]
@@ -30,7 +30,7 @@ const getAmbitosUsuario = async (req, res) => {
 
     res.json({
       ambitos,
-      canSelectAll: isAdminOrDirector,
+      canSelectAll: isGlobalScopeUser,
       currentAmbitoId: req.currentAmbitoId
     });
   } catch (error) {
@@ -123,8 +123,8 @@ const updateUserAmbitos = async (req, res) => {
       return res.status(404).json({ error: 'Usuario no encontrado.' });
     }
 
-    if (usuario.perfil !== 'ADMINISTRADOR' && ambitosIds.length === 0) {
-      return res.status(400).json({ error: 'Un usuario no administrador debe tener al menos un ámbito asociado.' });
+    if (!['ADMINISTRADOR', 'DIRECTOR_GENERAL'].includes(usuario.perfil) && ambitosIds.length === 0) {
+      return res.status(400).json({ error: 'Un usuario no administrador ni director general debe tener al menos un ámbito asociado.' });
     }
 
     const parsedIds = [...new Set(ambitosIds.map(id => Number(id)).filter(id => !isNaN(id) && id > 0))];

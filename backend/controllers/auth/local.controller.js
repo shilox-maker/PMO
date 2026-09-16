@@ -5,6 +5,7 @@ const { JWT_SECRET } = require('../../config/jwt');
 const { Usuarios, Ambitos } = require('../../models/index');
 const { hashPassword } = require('../../utils/helpers');
 const { asyncHandler } = require('../../middlewares/errorHandler');
+const sessionTracker = require('../../services/sessionTracker.service');
 
 const login = asyncHandler(async (req, res) => {
   const { correo, password } = req.body;
@@ -56,6 +57,9 @@ const login = asyncHandler(async (req, res) => {
     JWT_SECRET,
     { expiresIn: '24h' }
   );
+
+  // Registrar sesión inicial asíncronamente
+  sessionTracker.recordActivity(user.id_usuario, req, { currentRoute: '/' }).catch(() => {});
 
   res.json({
     token,
@@ -166,9 +170,31 @@ const updateLanguage = asyncHandler(async (req, res) => {
   res.json({ message: 'Idioma actualizado correctamente.', idioma });
 });
 
+const heartbeat = asyncHandler(async (req, res) => {
+  const userId = req.currentPmId;
+  if (!userId) {
+    return res.status(401).json({ error: 'No autorizado.' });
+  }
+
+  const { currentRoute, id_ambito } = req.body || {};
+  await sessionTracker.recordActivity(userId, req, { currentRoute, id_ambito });
+
+  res.json({ ok: true, timestamp: Date.now() });
+});
+
+const logout = asyncHandler(async (req, res) => {
+  const userId = req.currentPmId;
+  if (userId) {
+    await sessionTracker.closeUserSessions(userId, req);
+  }
+  res.json({ ok: true, message: 'Sesión cerrada correctamente.' });
+});
+
 module.exports = {
   login,
   verify,
   changePassword,
-  updateLanguage
+  updateLanguage,
+  heartbeat,
+  logout
 };

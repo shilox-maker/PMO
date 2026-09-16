@@ -45,7 +45,7 @@ const DEFAULT_PROJECT_FILTERS = {
 
 export default function Projects({ onViewProject, onViewVendor }) {
   const { getAuthHeaders, currentPm, selectedAmbito, changeAmbito, canWrite } = useAuth();
-  const canSeeDireccion = currentPm && (currentPm.perfil === 'ADMINISTRADOR' || currentPm.perfil === 'DIRECTOR');
+  const canSeeDireccion = currentPm && ['ADMINISTRADOR', 'DIRECTOR_GENERAL', 'DIRECTOR'].includes(currentPm.perfil);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
 

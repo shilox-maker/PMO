@@ -32,6 +32,7 @@ const adminRoutes = require('./routes/admin.routes');
 const searchRoutes = require('./routes/search.routes');
 const ambitosRoutes = require('./routes/ambitos.routes');
 const assistantRoutes = require('./routes/assistant.routes');
+const feedbackRoutes = require('./routes/feedback.routes');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -62,7 +63,8 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Ambito-Id', 'X-Ambito-Code']
 }));
-app.use(express.json());
+app.use(express.json({ limit: '25mb' }));
+app.use(express.urlencoded({ limit: '25mb', extended: true }));
 
 
 // Production: serve frontend static files (before auth to skip JWT)
@@ -105,6 +107,7 @@ app.use('/api', itemRoutes);
 app.use('/api', adminRoutes);
 app.use('/api', ambitosRoutes);
 app.use('/api', assistantRoutes);
+app.use('/api', feedbackRoutes);
 app.use('/api/search', searchRoutes);
 
 // API 404 JSON Handler

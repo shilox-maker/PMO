@@ -7,7 +7,8 @@ import {
 } from 'lucide-react';
 import { getSortedData } from '../utils/sorting';
 import AddVendorContactModal from '../components/modals/AddVendorContactModal';
-import VendorContactCard from '../components/vendor/VendorContactCard';
+import VendorContactsTable from '../components/vendor/VendorContactsTable';
+import VendorGeneralInfoCard from '../components/vendor/VendorGeneralInfoCard';
 
 export default function Vendor360({ vendorId, onBack, onViewProject }) {
   const { t } = useTranslation();
@@ -212,7 +213,15 @@ export default function Vendor360({ vendorId, onBack, onViewProject }) {
             )}
           </div>
 
-          {/* Section 2: Historical Incidents */}
+          {/* Section 2: Associated Contacts Table */}
+          <VendorContactsTable 
+            contacts={vendor.Contactos_Proveedors || []}
+            onAddContact={handleOpenAddContact}
+            onEditContact={handleOpenEditContact}
+            onDeleteContact={handleDeleteContact}
+          />
+
+          {/* Section 3: Historical Incidents */}
           <div className="m3-card glass-panel">
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
               <ShieldAlert style={{ color: 'var(--color-rag-red)' }} />
@@ -270,7 +279,7 @@ export default function Vendor360({ vendorId, onBack, onViewProject }) {
             )}
           </div>
 
-          {/* Section 3: Lessons Learned */}
+          {/* Section 4: Lessons Learned */}
           <div className="m3-card glass-panel">
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
               <BookOpen style={{ color: 'var(--md-sys-color-tertiary)' }} />
@@ -309,15 +318,37 @@ export default function Vendor360({ vendorId, onBack, onViewProject }) {
 
         </div>
 
-        {/* Right narrower column (Vendor Contact Card Subcomponent) */}
-        <VendorContactCard 
-          vendor={vendor}
-          contacts={vendor.Contactos_Proveedors}
-          onAddContact={handleOpenAddContact}
-          onEditContact={handleOpenEditContact}
-          onDeleteContact={handleDeleteContact}
-          onSaveVendor={handleSaveVendor}
-        />
+        {/* Right narrower column (Vendor General Info & Summary Metrics) */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+          <VendorGeneralInfoCard 
+            vendor={vendor}
+            onSaveVendor={handleSaveVendor}
+          />
+
+          <div className="m3-card glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <h4 style={{ fontSize: '0.95rem', fontWeight: 600, margin: 0, color: 'var(--md-sys-color-on-surface)' }}>
+              {t('dashboards.portfolioSummary', 'Resumen')}
+            </h4>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div style={{ padding: '12px', backgroundColor: 'var(--md-sys-color-surface-container-high)', borderRadius: '12px', textAlign: 'center' }}>
+                <div style={{ fontSize: '1.4rem', fontWeight: 700, color: 'var(--md-sys-color-primary)' }}>{projects.length}</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--md-sys-color-outline)' }}>{t('dashboards.totalProjects', 'Proyectos')}</div>
+              </div>
+              <div style={{ padding: '12px', backgroundColor: 'var(--md-sys-color-surface-container-high)', borderRadius: '12px', textAlign: 'center' }}>
+                <div style={{ fontSize: '1.4rem', fontWeight: 700, color: 'var(--md-sys-color-primary)' }}>{vendor.Contactos_Proveedors?.length || 0}</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--md-sys-color-outline)' }}>{t('vendor360.contactsTitle', { count: '' }).replace(/[()]/g, '').trim()}</div>
+              </div>
+              <div style={{ padding: '12px', backgroundColor: 'var(--md-sys-color-surface-container-high)', borderRadius: '12px', textAlign: 'center' }}>
+                <div style={{ fontSize: '1.4rem', fontWeight: 700, color: incidents.length > 0 ? 'var(--color-rag-red)' : 'var(--color-rag-green)' }}>{incidents.length}</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--md-sys-color-outline)' }}>{t('vendor360.incident', 'Incidencias')}</div>
+              </div>
+              <div style={{ padding: '12px', backgroundColor: 'var(--md-sys-color-surface-container-high)', borderRadius: '12px', textAlign: 'center' }}>
+                <div style={{ fontSize: '1.4rem', fontWeight: 700, color: 'var(--md-sys-color-tertiary)' }}>{lessons.length}</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--md-sys-color-outline)' }}>{t('vendor360.lessonsTitle', { count: '' }).replace(/[()]/g, '').trim()}</div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Add / Edit Contact Modal Subcomponent */}

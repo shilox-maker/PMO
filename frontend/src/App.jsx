@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation, useParams, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -26,13 +26,14 @@ import PendingAssistantDrawer from './components/assistant/PendingAssistantDrawe
 import EmailReportModal from './components/modals/EmailReportModal';
 import TaskModal from './components/modals/TaskModal';
 import UserManualModal from './components/modals/UserManualModal';
+import FeedbackModal from './components/modals/FeedbackModal';
 import { API_URL } from './config/api';
 import { validatePassword } from './utils/passwordValidation';
 import { useTranslation } from 'react-i18next';
 import {
   Briefcase, BookOpen, Sun, Moon, Activity, Calendar, Building,
   Settings, LogOut, RefreshCw, User, Lock, Mail, Building2, Key, Info, PieChart, Search, Globe,
-  ChevronLeft, ChevronRight, Bell, HelpCircle
+  ChevronLeft, ChevronRight, Bell, HelpCircle, MessageSquarePlus
 } from 'lucide-react';
 import pkg from '../package.json';
 
@@ -508,14 +509,36 @@ function ChangelogModal({ isOpen, onClose }) {
 }
 
 function NavigationRail() {
-  const { currentPm, logout, theme, toggleTheme, isGlobalWorking, language, changeLanguage } = useAuth();
+  const { currentPm, logout, theme, toggleTheme, isGlobalWorking, language, changeLanguage, getAuthHeaders } = useAuth();
   const { t } = useTranslation();
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [isChangelogOpen, setIsChangelogOpen] = useState(false);
   const [isManualOpen, setIsManualOpen] = useState(false);
+  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
+  const [feedbackSummary, setFeedbackSummary] = useState(null);
   const [isCollapsed, setIsCollapsed] = useState(() => localStorage.getItem('pmo_nav_collapsed') === 'true');
   const navigate = useNavigate();
   const location = useLocation();
+
+  const fetchFeedbackSummary = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_URL}/feedbacks/summary`, {
+        headers: getAuthHeaders()
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setFeedbackSummary(data);
+      }
+    } catch (e) {
+      // Ignorar en silencio
+    }
+  }, [getAuthHeaders]);
+
+  useEffect(() => {
+    if (currentPm) {
+      fetchFeedbackSummary();
+    }
+  }, [currentPm, fetchFeedbackSummary]);
 
   const toggleCollapse = () => {
     const nextState = !isCollapsed;
@@ -585,8 +608,8 @@ function NavigationRail() {
           {!isCollapsed && <span>{t('nav.lessonsLearned')}</span>}
         </a>
 
-        {/* Section 2: Dirección y Supervisión (DIRECTOR y ADMINISTRADOR) */}
-        {currentPm && ['ADMINISTRADOR', 'DIRECTOR'].includes(currentPm.perfil) && (
+        {/* Section 2: Dirección y Supervisión (DIRECTOR_GENERAL, DIRECTOR y ADMINISTRADOR) */}
+        {currentPm && ['ADMINISTRADOR', 'DIRECTOR_GENERAL', 'DIRECTOR'].includes(currentPm.perfil) && (
           <>
             <hr />
             <a
@@ -693,6 +716,44 @@ function NavigationRail() {
         </div>
 
         <UserManualModal isOpen={isManualOpen} onClose={() => setIsManualOpen(false)} />
+
+        {/* Feedback / Incidencias y Mejoras */}
+        <div style={{ marginTop: 6, textAlign: 'center' }}>
+          <button
+            onClick={() => setIsFeedbackOpen(true)}
+            style={{
+              background: 'none', border: 'none', color: 'var(--md-sys-color-outline)',
+              fontSize: '0.75rem', cursor: 'pointer', textDecoration: isCollapsed ? 'none' : 'underline',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, width: '100%'
+            }}
+            title={t('feedback.menuButton', 'Incidencias y Mejoras')}
+          >
+            <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+              <MessageSquarePlus size={isCollapsed ? 18 : 12} />
+              {feedbackSummary?.openCount > 0 && (
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: -2,
+                    right: -4,
+                    width: 6,
+                    height: 6,
+                    borderRadius: '50%',
+                    backgroundColor: '#d32f2f'
+                  }}
+                  title={t('feedback.badgeTooltip', { count: feedbackSummary.openCount })}
+                />
+              )}
+            </div>
+            {!isCollapsed && <span>{t('feedback.menuButton', 'Incidencias y Mejoras')}</span>}
+          </button>
+        </div>
+
+        <FeedbackModal
+          isOpen={isFeedbackOpen}
+          onClose={() => setIsFeedbackOpen(false)}
+          onFeedbackCreated={fetchFeedbackSummary}
+        />
       </div>
     </div>
   );
@@ -811,7 +872,7 @@ function MainAppContent() {
     return t('pageTitles.dashboard');
   };
 
-  const isDirectorOrAdmin = currentPm && ['ADMINISTRADOR', 'DIRECTOR'].includes(currentPm.perfil);
+  const isDirectorOrAdmin = currentPm && ['ADMINISTRADOR', 'DIRECTOR_GENERAL', 'DIRECTOR'].includes(currentPm.perfil);
   const isAdmin = currentPm && currentPm.perfil === 'ADMINISTRADOR';
 
   return (

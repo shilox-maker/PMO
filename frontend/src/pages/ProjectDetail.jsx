@@ -34,7 +34,7 @@ const ProjectLeccionesTab = lazy(() => import('./project-detail/tabs/ProjectLecc
 
 export default function ProjectDetail({ projectId, onBack, onViewVendor }) {
   const { getAuthHeaders, currentPm } = useAuth();
-  const canSeeDireccion = currentPm && (currentPm.perfil === 'ADMINISTRADOR' || currentPm.perfil === 'DIRECTOR');
+  const canSeeDireccion = currentPm && ['ADMINISTRADOR', 'DIRECTOR_GENERAL', 'DIRECTOR'].includes(currentPm.perfil);
   
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -57,7 +57,8 @@ export default function ProjectDetail({ projectId, onBack, onViewVendor }) {
     states: workflowStates,
     workflows: workflowsList,
     portfolios: portfoliosList,
-    capexTypes
+    capexTypes,
+    refreshMetadata
   } = useMetadata();
 
   // Comments states
@@ -216,7 +217,7 @@ export default function ProjectDetail({ projectId, onBack, onViewVendor }) {
     executeUpdateProject(fieldsToUpdate)
       .then(() => {
         fetchProjectData();
-        fetchMetadata();
+        if (refreshMetadata) refreshMetadata();
       })
       .catch(err => alert(err.message));
   };
@@ -536,6 +537,7 @@ export default function ProjectDetail({ projectId, onBack, onViewVendor }) {
             setEditingInvoice={setEditingInvoice}
             fetchProjectData={fetchProjectData}
             getAuthHeaders={getAuthHeaders}
+            onViewVendor={onViewVendor}
           />
         )}
 

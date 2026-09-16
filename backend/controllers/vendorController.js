@@ -1,6 +1,6 @@
 const { Op } = require('sequelize');
 const { 
-  Proveedores, ContactosProveedor, Proyectos, Usuarios, Sedes, EstadosProyecto, Incidencias, LeccionesAprendidas 
+  Proveedores, ContactosProveedor, Proyectos, Usuarios, Sedes, EstadosProyecto, Incidencias, LeccionesAprendidas, sequelize 
 } = require('../models/index');
 const { getProjectCalculations, getProjectsCalculationsBatch } = require('../models/automations');
 const { asyncHandler } = require('../middlewares/errorHandler');
@@ -117,7 +117,33 @@ const deleteVendor = asyncHandler(async (req, res) => {
 
 const createContact = asyncHandler(async (req, res) => {
     const data = { ...req.body };
+    if (!data.id_proveedor || !data.nombre || !data.apellidos || !data.puesto || !data.email) {
+      return res.status(400).json({ error: 'Todos los campos obligatorios son requeridos.' });
+    }
     if (!data.telefono || data.telefono === '') data.telefono = null;
+
+    const emailTrimmed = String(data.email).trim();
+    if (!emailTrimmed) {
+      return res.status(400).json({ error: 'El correo electrónico es obligatorio.' });
+    }
+
+    const normalizedEmail = emailTrimmed.toLowerCase();
+    const existing = await ContactosProveedor.findOne({
+      where: {
+        id_proveedor: data.id_proveedor,
+        email: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), normalizedEmail)
+      }
+    });
+
+    if (existing) {
+      return res.status(400).json({ error: 'Ya existe un contacto con este correo electrónico para este proveedor.' });
+    }
+
+    data.nombre = String(data.nombre).trim();
+    data.apellidos = String(data.apellidos).trim();
+    data.puesto = String(data.puesto).trim();
+    data.email = emailTrimmed;
+
     const contact = await ContactosProveedor.create(data);
     res.status(201).json(contact);
 });
@@ -130,6 +156,33 @@ const updateContact = asyncHandler(async (req, res) => {
     if (!contact) {
       return res.status(404).json({ error: 'Contacto no encontrado' });
     }
+
+    const targetProviderId = data.id_proveedor || contact.id_proveedor;
+    if (data.hasOwnProperty('email')) {
+      const emailTrimmed = String(data.email || '').trim();
+      if (!emailTrimmed) {
+        return res.status(400).json({ error: 'El correo electrónico no puede estar vacío.' });
+      }
+
+      const normalizedEmail = emailTrimmed.toLowerCase();
+      const existing = await ContactosProveedor.findOne({
+        where: {
+          id_proveedor: targetProviderId,
+          email: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), normalizedEmail),
+          id_contacto: { [Op.ne]: id_contacto }
+        }
+      });
+
+      if (existing) {
+        return res.status(400).json({ error: 'Ya existe un contacto con este correo electrónico para este proveedor.' });
+      }
+      data.email = emailTrimmed;
+    }
+
+    if (data.nombre) data.nombre = String(data.nombre).trim();
+    if (data.apellidos) data.apellidos = String(data.apellidos).trim();
+    if (data.puesto) data.puesto = String(data.puesto).trim();
+
     await contact.update(data);
     res.json(contact);
 });

@@ -381,7 +381,7 @@ async function ensureSchemaConsistency(sequelize) {
           CLOSE curUserChk;
           DEALLOCATE curUserChk;
 
-          ALTER TABLE [${schema}].[Usuarios] ADD CONSTRAINT CK_Usuarios_perfil_${schema} CHECK ([perfil] IN ('ADMINISTRADOR', 'PM', 'DIRECTOR', 'SOLO_LECTURA'));
+          ALTER TABLE [${schema}].[Usuarios] ADD CONSTRAINT CK_Usuarios_perfil_${schema} CHECK ([perfil] IN ('ADMINISTRADOR', 'DIRECTOR_GENERAL', 'DIRECTOR', 'PM', 'SOLO_LECTURA'));
       END;
 
       -- 7. Asegurar columnas en [Riesgos] e [Incidencias]
@@ -829,6 +829,24 @@ async function ensureSchemaConsistency(sequelize) {
               [fecha] DATE NOT NULL,
               [ambito] NVARCHAR(50) NOT NULL DEFAULT 'GLOBAL',
               [metricas] NVARCHAR(MAX) NOT NULL,
+              [createdAt] DATETIMEOFFSET NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              [updatedAt] DATETIMEOFFSET NOT NULL DEFAULT CURRENT_TIMESTAMP
+          );
+      END;
+
+      IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Active_Sessions' AND schema_id = SCHEMA_ID('${schema}'))
+         AND EXISTS (SELECT * FROM sys.tables WHERE name = 'Usuarios' AND schema_id = SCHEMA_ID('${schema}'))
+      BEGIN
+          CREATE TABLE [${schema}].[Active_Sessions] (
+              [id_sesion] UNIQUEIDENTIFIER PRIMARY KEY,
+              [id_usuario] INT NOT NULL FOREIGN KEY REFERENCES [${schema}].[Usuarios]([id_usuario]) ON DELETE CASCADE,
+              [ip_address] NVARCHAR(100) NULL,
+              [user_agent] NVARCHAR(500) NULL,
+              [dispositivo] NVARCHAR(100) NULL,
+              [ultima_ruta] NVARCHAR(255) NULL,
+              [id_ambito] INT NULL,
+              [primera_conexion] DATETIMEOFFSET NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              [ultimo_acceso] DATETIMEOFFSET NOT NULL DEFAULT CURRENT_TIMESTAMP,
               [createdAt] DATETIMEOFFSET NOT NULL DEFAULT CURRENT_TIMESTAMP,
               [updatedAt] DATETIMEOFFSET NOT NULL DEFAULT CURRENT_TIMESTAMP
           );

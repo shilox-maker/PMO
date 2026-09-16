@@ -36,7 +36,7 @@ export function buildProjectEmailBody(project, reportOptions, committeeName) {
     const fechaFinEstimada = calc.fecha_fin_estimada ? new Date(calc.fecha_fin_estimada).toLocaleDateString('es-ES') : fechaFinInicial;
     const diasRetraso = calc.dias_retraso_aprobados || 0;
     const budgetInitial = parseFloat(project.budget_inicial) || 0;
-    const gastoTotal = calc.gasto_comprometido || 0;
+    const gastoTotal = calc.gasto_comprometido || calc.consumo_real || 0;
     const fmtCurrency = (val) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(val);
 
     const rag = (project.indicador_rag || 'VERDE').toUpperCase();
@@ -174,7 +174,7 @@ export function buildProjectEmailHtml(project, reportOptions, committeeName) {
   const fechaFinEstimada = calc.fecha_fin_estimada ? new Date(calc.fecha_fin_estimada).toLocaleDateString('es-ES') : fechaFinInicial;
   const diasRetraso = calc.dias_retraso_aprobados || 0;
   const budgetInitial = parseFloat(project.budget_inicial) || 0;
-  const gastoTotal = calc.gasto_comprometido || 0;
+  const gastoTotal = calc.gasto_comprometido || calc.consumo_real || 0;
   const budgetOverrun = gastoTotal > budgetInitial;
   const fmtCurrency = (val) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(val);
 

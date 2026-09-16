@@ -1,7 +1,7 @@
 const { 
   sequelize, Usuarios, Proyectos, EstadosProyecto, Sedes, Proveedores, ContactosProveedor, CambiosAlcance, Facturas, TiposFactura 
 } = require('../models');
-const { getProjectCalculations } = require('../models/automations');
+const { getProjectCalculations, getProjectsCalculationsBatch } = require('../models/automations');
 
 describe('Pruebas de Integración - Reglas Financieras de Proyecto', () => {
 
@@ -210,17 +210,35 @@ describe('Pruebas de Integración - Reglas Financieras de Proyecto', () => {
 
     const calculations = await getProjectCalculations(projectId, 80000.00, '2026-12-31');
 
-    // total_facturado = 30000 + 5000 = 35000
+    // Gasto Real (ha llegado la factura / RECIBIDA) = 30000 + 5000 = 35000
     expect(calculations.total_facturado).toBe(35000.00);
+    expect(calculations.gasto_real).toBe(35000.00);
+    expect(calculations.total_recibido).toBe(35000.00);
+    expect(calculations.total_pagado).toBe(35000.00);
 
-    // total_pendiente = 15000
+    // Facturas pendientes = 15000
     expect(calculations.total_pendiente).toBe(15000.00);
 
-    // consumo_real = 35000 + 15000 = 50000
+    // Comprometido (suma de TODO lo registrado) = 35000 + 15000 = 50000
     expect(calculations.consumo_real).toBe(50000.00);
+    expect(calculations.gasto_comprometido).toBe(50000.00);
+    expect(calculations.total_comprometido).toBe(50000.00);
+    expect(calculations.gasto_total_facturas).toBe(50000.00);
 
-    // presupuesto_disponible = 80000 - 50000 = 30000
+    // Presupuesto disponible = 80000 - 50000 = 30000
     expect(calculations.presupuesto_disponible).toBe(30000.00);
+    expect(calculations.gastoEjecutadoPorcentaje).toBe(62.5);
+
+    // Validación por lotes (Batch)
+    const batchMap = await getProjectsCalculationsBatch([{
+      id_proyecto: projectId,
+      budget_inicial: 80000.00,
+      fecha_fin_inicial: '2026-12-31'
+    }]);
+    const batchCalc = batchMap.get(projectId);
+    expect(batchCalc.gasto_comprometido).toBe(50000.00);
+    expect(batchCalc.gasto_real).toBe(35000.00);
+    expect(batchCalc.total_pendiente).toBe(15000.00);
   });
 
   it('debería permitir asociar un tipo de factura a una factura y recuperar la relación', async () => {
@@ -243,6 +261,18 @@ describe('Pruebas de Integración - Reglas Financieras de Proyecto', () => {
     expect(foundFac).not.toBeNull();
     expect(foundFac.TipoFactura).not.toBeNull();
     expect(foundFac.TipoFactura.nombre).toBe('Consultoría Externa');
+  });
+
+  it('debería permitir recuperar la relación del Proveedor asociado a una factura', async () => {
+    const foundFac = await Facturas.findByPk('FAC-TEST-TIPO', {
+      include: [
+        { model: Proveedores, as: 'Proveedor', attributes: ['id_proveedor', 'nombre_razon_social'] }
+      ]
+    });
+
+    expect(foundFac).not.toBeNull();
+    expect(foundFac.Proveedor).not.toBeNull();
+    expect(foundFac.Proveedor.nombre_razon_social).toBe('Sopra Steria');
   });
 
 });

@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 export default function ReportModal({ isOpen, onClose, project, comments, directionComments }) {
   const { t, i18n } = useTranslation();
   const { currentPm } = useAuth();
-  const canSeeDireccion = currentPm && (currentPm.perfil === 'ADMINISTRADOR' || currentPm.perfil === 'DIRECTOR');
+  const canSeeDireccion = currentPm && ['ADMINISTRADOR', 'DIRECTOR_GENERAL', 'DIRECTOR'].includes(currentPm.perfil);
 
   const [highlightDate, setHighlightDate] = useState('');
   const [reportOptions, setReportOptions] = useState({

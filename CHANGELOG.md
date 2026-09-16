@@ -1,5 +1,32 @@
 # CHANGELOG
 
+## [4.4.0] - 2026-09-16
+### Added
+- **Monitor de Usuarios Conectados y Sesiones Activas en Modo Mantenimiento (`ActiveSessionsTable`)**:
+  - Panel interactivo en tiempo real integrado directamente en la pestaña de **Gestión del Modo Mantenimiento** del Panel de Administración.
+  - Métricas visuales de sesiones: usuarios activos en los últimos 5 minutos (🟢), en espera entre 5 y 30 minutos (🟡) y total de sesiones conectadas (👥).
+  - Detección automática y amigable de plataforma y navegador (*Windows · Edge*, *macOS · Safari*, *iOS*, *Android*, etc.), dirección IP, ámbito de trabajo, última ruta/pantalla consultada y tiempo de inactividad relativo (*Hace 2 min*, etc.).
+  - Alerta inteligente de impacto: al preparar la activación del Modo Mantenimiento, el sistema advierte si hay usuarios estándar conectados, desglosando quiénes son y su perfil para evitar interrupciones no deseadas antes de desplegar.
+  - Capacidad de forzar el cierre/desconexión de una sesión desde la propia tabla administrativa.
+  - Optimización de backend con servicio `sessionTracker.service.js` con *throttling* en memoria para evitar sobrecarga de base de datos, migración Sequelize `27_create_active_sessions.js`, endpoint `POST /api/auth/heartbeat` y sincronización automática en segundo plano cada 45 segundos.
+- **Sistema de Reporte Comunitario y Buzón de Feedback (`FeedbackModal`)**:
+  - Botón flotante accesible desde cualquier pantalla para que los usuarios puedan reportar incidencias técnicas o proponer sugerencias de mejora directamente desde la aplicación.
+  - Captura contextual automática de la URL de origen, dimensiones de pantalla y navegador/sistema operativo, con soporte para adjuntar capturas de pantalla comprimidas en el cliente (`imageCompressor.js`).
+  - Backend: endpoints de gestión (`/api/feedback`), modelo `Feedback_Reports` y migración `26_create_feedback_reports.js`.
+- **Rediseño Visual de Contactos de Partner y Ficha 360° (`VendorContactsTable`, `VendorGeneralInfoCard`)**:
+  - Transformación de la sección lateral de contactos en una tabla interactiva Glassmorphism M3 con cabeceras ordenables, buscador multi-campo y botón para registrar nuevos contactos.
+  - Modularización de la información general del proveedor en `VendorGeneralInfoCard.jsx` optimizando la distribución del espacio en pantalla.
+- **Segregación de Confidencialidad Departamental por Ámbito y Nuevo Perfil `DIRECTOR_GENERAL`**:
+  - Incorporación del nuevo rol **`DIRECTOR_GENERAL`** (Dirección General) con visibilidad transversal completa de la compañía, acceso a "Vista Global (Todos los Ámbitos)", capacidad de conmutar a cualquier ámbito y acceso pleno al Muro de Dirección y Dashboards ejecutivos.
+  - Segregación estricta del rol **`DIRECTOR`** (Dirección Departamental/Ámbito): queda acotado exclusivamente a sus ámbitos asignados en `Usuario_Ambitos`, bloqueando el acceso a "Vista Global ('ALL')" y a ámbitos ajenos con HTTP 403 Forbidden para garantizar la confidencialidad estricta entre departamentos.
+  - Migración Sequelize `22_add_director_general_perfil.js` para actualizar la restricción `CK_Usuarios_perfil` en base de datos.
+  - Panel de Administración de Usuarios (`UserFormAdmin.jsx`, `UsersAdmin.jsx`): selector de 5 perfiles con badges distintivos (`badge-purple` para Dirección General) y obligatoriedad de asignar al menos un ámbito para perfiles departamentales.
+  - Suite de pruebas de seguridad automatizada `backend/tests/directorGeneralScopeSecurity.test.js` con 13 tests de aislamiento y permisos ejecutivos.
+
+### Fixed
+- **Corrección en Generación en Lote de Cuotas Recurrentes (BUG-20)**:
+  - Flexibilización del controlador `financial.controller.js` y validación Joi `invoice.validation.js` para aceptar indistintamente los payloads `{ items }` y `{ facturas }` en `POST /api/invoices/batch`, solucionando el error HTTP 400 que impedía guardar lotes de cuotas recurrentes.
+
 ## [4.3.0] - 2026-09-09
 ### Added
 - **Restricción de Solicitante y Aprobador en Change Requests a la Matriz RACI**:

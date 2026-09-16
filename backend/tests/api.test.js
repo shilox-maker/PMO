@@ -437,6 +437,81 @@ describe('API Endpoints', () => {
       expect(res.body.nombre).toBe('Elena');
       expect(res.body.telefono).toBeNull();
     });
+
+    it('should reject creating a contact with duplicate email for the same vendor (400)', async () => {
+      const contact1 = await request(app)
+        .post('/api/contacts')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          id_proveedor: 1,
+          nombre: 'Marcos',
+          apellidos: 'Duplicado Test',
+          puesto: 'DevOps',
+          email: 'marcos.dup@proveedortest.com'
+        });
+      expect(contact1.statusCode).toEqual(201);
+
+      const resDup = await request(app)
+        .post('/api/contacts')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          id_proveedor: 1,
+          nombre: 'Marcos Otro',
+          apellidos: 'Duplicado Test 2',
+          puesto: 'SysAdmin',
+          email: '  MARCOS.DUP@proveedortest.com  '
+        });
+      expect(resDup.statusCode).toEqual(400);
+      expect(resDup.body.error).toContain('Ya existe un contacto con este correo electrónico');
+    });
+
+    it('should allow creating a contact with the same email for a different vendor', async () => {
+      const resDiffVendor = await request(app)
+        .post('/api/contacts')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          id_proveedor: 2,
+          nombre: 'Marcos',
+          apellidos: 'En Otro Proveedor',
+          puesto: 'Consultor',
+          email: 'marcos.dup@proveedortest.com'
+        });
+      expect(resDiffVendor.statusCode).toEqual(201);
+      expect(resDiffVendor.body.email).toBe('marcos.dup@proveedortest.com');
+    });
+
+    it('should reject updating a contact to another existing contact email within the same vendor (400)', async () => {
+      const contact3 = await request(app)
+        .post('/api/contacts')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          id_proveedor: 1,
+          nombre: 'Sara',
+          apellidos: 'Test',
+          puesto: 'QA',
+          email: 'sara.qa@proveedortest.com'
+        });
+      expect(contact3.statusCode).toEqual(201);
+
+      const resDupUpdate = await request(app)
+        .put(`/api/contacts/${contact3.body.id_contacto}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          email: 'marcos.dup@proveedortest.com'
+        });
+      expect(resDupUpdate.statusCode).toEqual(400);
+      expect(resDupUpdate.body.error).toContain('Ya existe un contacto con este correo electrónico');
+
+      const resValidUpdate = await request(app)
+        .put(`/api/contacts/${contact3.body.id_contacto}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          nombre: 'Sara Modificada',
+          email: 'sara.qa@proveedortest.com'
+        });
+      expect(resValidUpdate.statusCode).toEqual(200);
+      expect(resValidUpdate.body.nombre).toBe('Sara Modificada');
+    });
   });
 
   describe('Scope Change Management (CR)', () => {
@@ -539,6 +614,99 @@ describe('API Endpoints', () => {
 
       expect(res.statusCode).toEqual(404);
       expect(res.body.error).toBe('Cambio de alcance no encontrado');
+    });
+  });
+
+  describe('Invoices and Recurring Batch Endpoints', () => {
+    beforeAll(async () => {
+      await Proyectos.findOrCreate({
+        where: { id_proyecto: 'PRJ-2026-FAC01' },
+        defaults: {
+          id_proyecto: 'PRJ-2026-FAC01',
+          nombre_proyecto: 'Proyecto Facturas Test',
+          descripcion: 'Desc',
+          id_estado: 1,
+          id_pm: 1,
+          id_proveedor: 1,
+          id_sede: 1,
+          id_sponsor: 1,
+          budget_inicial: 20000,
+          fecha_inicio: '2026-01-01',
+          fecha_fin_inicial: '2026-12-31'
+        }
+      });
+    });
+
+    it('should create batch invoices using items payload (Frontend recurring generator flow)', async () => {
+      const res = await request(app)
+        .post('/api/invoices/batch')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          items: [
+            {
+              id_proyecto: 'PRJ-2026-FAC01',
+              concepto: 'Cuota 1/3 Servicios Mantenimiento',
+              fecha_factura: '2026-09-01',
+              importe: 1200.50,
+              estado: 'PENDIENTE_DE_RECIBIR'
+            },
+            {
+              id_proyecto: 'PRJ-2026-FAC01',
+              concepto: 'Cuota 2/3 Servicios Mantenimiento',
+              fecha_factura: '2026-10-01',
+              importe: 1200.50,
+              estado: 'PENDIENTE_DE_RECIBIR'
+            },
+            {
+              id_proyecto: 'PRJ-2026-FAC01',
+              concepto: 'Cuota 3/3 Servicios Mantenimiento',
+              fecha_factura: '2026-11-01',
+              importe: 1200.50,
+              estado: 'PENDIENTE_DE_RECIBIR'
+            }
+          ]
+        });
+
+      expect(res.statusCode).toEqual(201);
+      expect(Array.isArray(res.body)).toBe(true);
+      expect(res.body.length).toBe(3);
+      expect(res.body[0].id_interno_factura).toMatch(/^FAC-\d{4}-\d{3}$/);
+      expect(res.body[1].id_interno_factura).toMatch(/^FAC-\d{4}-\d{3}$/);
+      expect(res.body[2].id_interno_factura).toMatch(/^FAC-\d{4}-\d{3}$/);
+      expect(res.body[0].id_proyecto).toBe('PRJ-2026-FAC01');
+      expect(res.body[0].importe).toBe(1200.50);
+    });
+
+    it('should create batch invoices using facturas payload', async () => {
+      const res = await request(app)
+        .post('/api/invoices/batch')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          facturas: [
+            {
+              id_proyecto: 'PRJ-2026-FAC01',
+              concepto: 'Cuota Anual Licencia',
+              fecha_factura: '2026-12-01',
+              importe: 5000.00,
+              estado: 'RECIBIDA'
+            }
+          ]
+        });
+
+      expect(res.statusCode).toEqual(201);
+      expect(Array.isArray(res.body)).toBe(true);
+      expect(res.body.length).toBe(1);
+      expect(res.body[0].id_interno_factura).toMatch(/^FAC-\d{4}-\d{3}$/);
+      expect(res.body[0].concepto).toBe('Cuota Anual Licencia');
+    });
+
+    it('should reject batch creation when neither items nor facturas are provided', async () => {
+      const res = await request(app)
+        .post('/api/invoices/batch')
+        .set('Authorization', `Bearer ${token}`)
+        .send({});
+
+      expect(res.statusCode).toEqual(400);
     });
   });
 });

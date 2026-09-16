@@ -36,8 +36,10 @@ const defaultAuthValue = {
   isReadOnly: false,
   canWrite: true,
   isAdmin: false,
+  isDirectorGeneral: false,
   isDirector: false,
-  isDirectorOrAdmin: false
+  isDirectorOrAdmin: false,
+  isGlobalScopeUser: false
 };
 
 const AuthContext = createContext(defaultAuthValue);
@@ -76,7 +78,7 @@ export const AuthProvider = ({ children }) => {
       const storedPmStr = localStorage.getItem('pm_user');
       const storedPm = storedPmStr ? JSON.parse(storedPmStr) : null;
       const activePm = userObj || currentPm || storedPm;
-      const isUserAdminOrDirector = activePm && ['ADMINISTRADOR', 'DIRECTOR'].includes(activePm.perfil);
+      const isGlobalScopeUser = activePm && ['ADMINISTRADOR', 'DIRECTOR_GENERAL'].includes(activePm.perfil);
 
       if (activePm?.Ambitos && activePm.Ambitos.length > 0) {
         setAvailableAmbitos(activePm.Ambitos);
@@ -93,7 +95,7 @@ export const AuthProvider = ({ children }) => {
         const userAmbitosList = (data.ambitos && data.ambitos.length > 0)
           ? data.ambitos
           : (activePm?.Ambitos || []);
-        const allowAll = Boolean(isUserAdminOrDirector && data.canSelectAll);
+        const allowAll = Boolean(isGlobalScopeUser && data.canSelectAll);
 
         setAvailableAmbitos(userAmbitosList);
         setCanSelectAll(allowAll);
@@ -318,7 +320,50 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Heartbeat periódico (cada 45 segundos) para mantener actualizado el estado de sesión activa
+  useEffect(() => {
+    const savedToken = token || localStorage.getItem('pm_token');
+    if (!savedToken || !currentPm) return;
+
+    const sendHeartbeat = () => {
+      const activeToken = token || localStorage.getItem('pm_token');
+      if (!activeToken) return;
+      fetch(`${API_URL}/auth/heartbeat`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${activeToken}`,
+          'X-Ambito-Id': localStorage.getItem('pmo_selected_ambito_id') || '1'
+        },
+        body: JSON.stringify({
+          currentRoute: window.location.pathname,
+          id_ambito: localStorage.getItem('pmo_selected_ambito_id') || null
+        })
+      }).catch(() => {});
+    };
+
+    // Envío inicial suave tras 5 segundos y luego cada 45 segundos
+    const initialTimer = setTimeout(sendHeartbeat, 5000);
+    const interval = setInterval(sendHeartbeat, 45000);
+
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+    };
+  }, [token, currentPm, selectedAmbito]);
+
   const logout = () => {
+    const savedToken = token || localStorage.getItem('pm_token');
+    if (savedToken) {
+      fetch(`${API_URL}/auth/logout`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${savedToken}`
+        }
+      }).catch(() => {});
+    }
+
     localStorage.removeItem('pm_token');
     localStorage.removeItem('pm_user');
     localStorage.removeItem('pmo_selected_ambito_id');
@@ -377,8 +422,10 @@ export const AuthProvider = ({ children }) => {
       isReadOnly: currentPm?.perfil === 'SOLO_LECTURA',
       canWrite: Boolean(currentPm && currentPm.perfil !== 'SOLO_LECTURA'),
       isAdmin: currentPm?.perfil === 'ADMINISTRADOR',
+      isDirectorGeneral: currentPm?.perfil === 'DIRECTOR_GENERAL',
       isDirector: currentPm?.perfil === 'DIRECTOR',
-      isDirectorOrAdmin: Boolean(currentPm && ['ADMINISTRADOR', 'DIRECTOR'].includes(currentPm.perfil))
+      isDirectorOrAdmin: Boolean(currentPm && ['ADMINISTRADOR', 'DIRECTOR_GENERAL', 'DIRECTOR'].includes(currentPm.perfil)),
+      isGlobalScopeUser: Boolean(currentPm && ['ADMINISTRADOR', 'DIRECTOR_GENERAL'].includes(currentPm.perfil))
     }}>
       {children}
     </AuthContext.Provider>

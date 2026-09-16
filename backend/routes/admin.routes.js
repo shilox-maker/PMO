@@ -65,6 +65,10 @@ router.delete('/admin/invoice-types/:id', adminController.deleteTipoFactura);
 router.get('/admin/maintenance', adminController.getMaintenanceStatus);
 router.put('/admin/maintenance', adminController.updateMaintenanceStatus);
 
+// Active Sessions admin (Monitoreo de usuarios conectados)
+router.get('/admin/active-sessions', adminController.getActiveSessions);
+router.delete('/admin/active-sessions/:id_sesion', adminController.closeSession);
+
 // Backups admin
 const backupsController = require('../controllers/admin/backups.controller');
 router.post('/admin/backups/export', backupsController.generateBackup);

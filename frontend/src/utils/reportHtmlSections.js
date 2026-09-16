@@ -4,7 +4,7 @@ export const getKpisHtml = (project, calc, reportOptions, t) => {
   if (!reportOptions.resumen) return '';
   const tr = t || ((key, opts) => key);
   const budgetInitial = parseFloat(project.budget_inicial) || 0;
-  const gastoTotal = calc.gasto_comprometido || 0;
+  const gastoTotal = calc.gasto_comprometido || calc.consumo_real || 0;
   const budgetOverrun = gastoTotal > budgetInitial;
   const budgetPercent = calc.gastoEjecutadoPorcentaje ?? (budgetInitial > 0 ? ((gastoTotal / budgetInitial) * 100).toFixed(1) : 0);
 

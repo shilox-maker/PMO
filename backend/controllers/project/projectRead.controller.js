@@ -11,7 +11,7 @@ const { asyncHandler } = require('../../middlewares/errorHandler');
 const getProjects = asyncHandler(async (req, res) => {
   const { pm, vendor, rag, search, state, macro_etapa, workflow, id_workflow, estrategico, portfolio, tag, iniciativa_ligera } = req.query;
   const user = await Usuarios.findByPk(req.currentPmId);
-  const canSeeDireccion = user && (user.perfil === 'ADMINISTRADOR' || user.perfil === 'DIRECTOR');
+  const canSeeDireccion = user && ['ADMINISTRADOR', 'DIRECTOR_GENERAL', 'DIRECTOR'].includes(user.perfil);
   
   const where = {};
   if (req.currentAmbitoId && req.currentAmbitoId !== 'ALL') {
@@ -165,7 +165,14 @@ const getProjectDetail = asyncHandler(async (req, res) => {
     Incidencias.findAll({ where: { id_proyecto }, include: [{ model: Tareas, as: 'tarea', attributes: ['id_tarea', 'titulo_tarea', 'es_hito', 'estado'] }], order: [['fecha_apertura', 'DESC']] }),
     Riesgos.findAll({ where: { id_proyecto }, include: [{ model: Tareas, as: 'tarea', attributes: ['id_tarea', 'titulo_tarea', 'es_hito', 'estado'] }], order: [['fecha_proxima_revision', 'ASC']] }),
     LeccionesAprendidas.findAll({ where: { id_proyecto }, order: [['fecha_registro', 'DESC']] }),
-    Facturas.findAll({ where: { id_proyecto }, include: [{ model: TiposFactura, as: 'TipoFactura' }], order: [['fecha_factura', 'DESC']] }),
+    Facturas.findAll({
+      where: { id_proyecto },
+      include: [
+        { model: TiposFactura, as: 'TipoFactura' },
+        { model: Proveedores, as: 'Proveedor', attributes: ['id_proveedor', 'nombre_razon_social'] }
+      ],
+      order: [['fecha_factura', 'DESC']]
+    }),
     CambiosAlcance.findAll({ where: { id_proyecto }, include: [{ model: ContactosProveedor, as: 'Solicitante', attributes: ['nombre', 'apellidos'] }, { model: ContactosProveedor, as: 'Aprobador', attributes: ['nombre', 'apellidos'] }], order: [['fecha_solicitud', 'DESC']] }),
     Tareas.findAll({ where: { id_proyecto }, order: [['fecha_limite', 'ASC']] }),
     EncuestasCalidad.findAll({ where: { id_proyecto }, order: [['createdAt', 'DESC']] }),
