@@ -186,7 +186,14 @@
       "minutesAgo": "Hace {{min}} min",
       "hoursAgo": "Hace {{hours}} h",
       "disconnect": "Cerrar sesión forzosamente",
-      "confirmDisconnect": "¿Estás seguro de que deseas desconectar y cerrar la sesión de {{name}}?"
+      "confirmDisconnect": "¿Estás seguro de que deseas desconectar y cerrar la sesión de {{name}}?",
+      "locDashboard": "Inicio / Dashboard",
+      "locAdmin": "Panel de Administración",
+      "locProjects": "Proyectos",
+      "locPortfolio": "Dashboard Portfolio",
+      "locVendors": "Socios Tecnológicos",
+      "locLessons": "Lecciones Aprendidas",
+      "locTimeline": "Timeline"
     }
   },
   "workflowsAdmin": {

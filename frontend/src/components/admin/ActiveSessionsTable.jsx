@@ -153,9 +153,25 @@ export default function ActiveSessionsTable({ getAuthHeaders, onSessionsUpdate }
     }
   };
 
+  const formatLocation = (ruta = '/') => {
+    if (!ruta || ruta === '/') return t('adminPanel.sessions.locDashboard', 'Inicio / Dashboard');
+    if (ruta.startsWith('/admin')) return t('adminPanel.sessions.locAdmin', 'Panel de Administración');
+    if (ruta.startsWith('/projects') || ruta.startsWith('/proyectos')) return t('adminPanel.sessions.locProjects', 'Proyectos');
+    if (ruta.startsWith('/portfolio')) return t('adminPanel.sessions.locPortfolio', 'Dashboard Portfolio');
+    if (ruta.startsWith('/vendor') || ruta.startsWith('/proveedores')) return t('adminPanel.sessions.locVendors', 'Socios Tecnológicos');
+    if (ruta.startsWith('/lessons') || ruta.startsWith('/lecciones')) return t('adminPanel.sessions.locLessons', 'Lecciones Aprendidas');
+    if (ruta.startsWith('/timeline')) return t('adminPanel.sessions.locTimeline', 'Timeline');
+    if (ruta.startsWith('/api/')) {
+      const clean = ruta.replace('/api/', '');
+      return `API: ${clean.split('/')[0]}`;
+    }
+    return ruta;
+  };
+
   const filteredSessions = sessionsData.sessions.filter(sess => {
     if (!searchTerm) return true;
     const term = searchTerm.toLowerCase();
+    const locText = formatLocation(sess.ultima_ruta).toLowerCase();
     return (
       (sess.nombre_completo && sess.nombre_completo.toLowerCase().includes(term)) ||
       (sess.correo && sess.correo.toLowerCase().includes(term)) ||
@@ -163,7 +179,8 @@ export default function ActiveSessionsTable({ getAuthHeaders, onSessionsUpdate }
       (sess.ip_address && sess.ip_address.includes(term)) ||
       (sess.dispositivo && sess.dispositivo.toLowerCase().includes(term)) ||
       (sess.ambito?.nombre && sess.ambito.nombre.toLowerCase().includes(term)) ||
-      (sess.ultima_ruta && sess.ultima_ruta.toLowerCase().includes(term))
+      (sess.ultima_ruta && sess.ultima_ruta.toLowerCase().includes(term)) ||
+      locText.includes(term)
     );
   });
 
@@ -495,14 +512,14 @@ export default function ActiveSessionsTable({ getAuthHeaders, onSessionsUpdate }
                     <td style={{ padding: '12px 16px' }}>
                       <span style={{
                         fontSize: '0.82rem',
-                        padding: '2px 8px',
+                        padding: '3px 8px',
                         borderRadius: 6,
                         background: 'rgba(255,255,255,0.04)',
                         border: '1px solid rgba(255,255,255,0.08)',
-                        fontFamily: 'monospace',
-                        color: 'var(--md-sys-color-on-surface-variant)'
+                        fontWeight: 500,
+                        color: 'var(--md-sys-color-on-surface)'
                       }}>
-                        {sess.ultima_ruta || '/'}
+                        {formatLocation(sess.ultima_ruta)}
                       </span>
                     </td>
 

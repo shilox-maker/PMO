@@ -186,7 +186,14 @@
       "minutesAgo": "{{min}} min ago",
       "hoursAgo": "{{hours}} h ago",
       "disconnect": "Force disconnect session",
-      "confirmDisconnect": "Are you sure you want to disconnect and close the session for {{name}}?"
+      "confirmDisconnect": "Are you sure you want to disconnect and close the session for {{name}}?",
+      "locDashboard": "Home / Dashboard",
+      "locAdmin": "Administration Panel",
+      "locProjects": "Projects",
+      "locPortfolio": "Portfolio Dashboard",
+      "locVendors": "Tech Partners",
+      "locLessons": "Lessons Learned",
+      "locTimeline": "Timeline"
     }
   },
   "workflowsAdmin": {

@@ -32,18 +32,45 @@ function parseUserAgent(uaString = '') {
 }
 
 /**
- * Extract client IP from request
+ * Extract and sanitize client IP from request (stripping ephemeral ports and IPv6 mapped prefixes)
  */
 function extractClientIp(req) {
   if (!req) return '127.0.0.1';
   const getHeader = (h) => (req.get ? req.get(h) : (req.headers && (req.headers[h] || req.headers[h.toLowerCase()])));
   const forwarded = getHeader('x-forwarded-for');
+  let rawIp = '';
   if (forwarded) {
     const list = forwarded.split(',');
-    return list[0].trim();
+    rawIp = list[0].trim();
+  } else {
+    rawIp = req.ip || req.connection?.remoteAddress || req.socket?.remoteAddress || '127.0.0.1';
   }
-  return req.ip || req.connection?.remoteAddress || '127.0.0.1';
+
+  if (typeof rawIp === 'string') {
+    rawIp = rawIp.trim();
+    // Strip ::ffff: prefix from IPv4-mapped IPv6
+    if (rawIp.startsWith('::ffff:')) {
+      rawIp = rawIp.substring(7);
+    }
+    // Strip ephemeral client port e.g. 188.85.166.18:60945 -> 188.85.166.18
+    if (/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}:\d+$/.test(rawIp)) {
+      rawIp = rawIp.split(':')[0];
+    } else if (/^\[([a-fA-F0-9:]+)\]:\d+$/.test(rawIp)) {
+      rawIp = rawIp.replace(/^\[([a-fA-F0-9:]+)\]:\d+$/, '$1');
+    }
+  }
+
+  return rawIp || '127.0.0.1';
 }
+
+const INTERNAL_POLLING_PATHS = [
+  '/api/admin/active-sessions',
+  '/api/maintenance',
+  '/api/health',
+  '/api/auth/verify',
+  '/api/auth/heartbeat',
+  '/api/pms'
+];
 
 /**
  * Record or touch active user activity
@@ -56,7 +83,14 @@ async function recordActivity(userId, req, extraData = {}) {
     const getHeader = (h) => (req.get ? req.get(h) : (req.headers && (req.headers[h] || req.headers[h.toLowerCase()])));
     const ua = getHeader('user-agent') || '';
     const dispositivo = parseUserAgent(ua);
-    const ruta = extraData.currentRoute || extraData.ruta || (req.originalUrl || req.path || '/');
+    const incomingPath = req.originalUrl || req.path || '/';
+    const isInternalPolling = INTERNAL_POLLING_PATHS.some(p => incomingPath.startsWith(p));
+    
+    let ruta = extraData.currentRoute || extraData.ruta;
+    if (!ruta && !isInternalPolling) {
+      ruta = incomingPath;
+    }
+
     const headerAmbito = getHeader('x-ambito-id');
     const id_ambito = extraData.id_ambito || (headerAmbito && headerAmbito !== 'ALL' && !isNaN(Number(headerAmbito)) ? Number(headerAmbito) : null);
 
@@ -67,35 +101,42 @@ async function recordActivity(userId, req, extraData = {}) {
     const cached = sessionCache.get(cacheKey);
 
     // If cached, within throttle window and route/ambito haven't changed, update only memory
-    if (cached && (nowTime - cached.lastDbWrite < THROTTLE_MS) && cached.ruta === ruta && cached.id_ambito === id_ambito) {
-      cached.lastSeen = nowTime;
-      return cached.id_sesion;
+    if (cached && (nowTime - cached.lastDbWrite < THROTTLE_MS)) {
+      if (!ruta || cached.ruta === ruta) {
+        cached.lastSeen = nowTime;
+        return cached.id_sesion;
+      }
     }
 
-    // Find existing session in database for this user, IP and device
+    // Find all existing sessions for this user, IP and device to deduplicate
+    const matchingSessions = await ActiveSessions.findAll({
+      where: {
+        id_usuario: userId,
+        ip_address: ip,
+        dispositivo
+      },
+      order: [['ultimo_acceso', 'DESC']]
+    });
+
     let session = null;
-    if (cached && cached.id_sesion) {
-      session = await ActiveSessions.findByPk(cached.id_sesion);
-    }
+    if (matchingSessions.length > 0) {
+      session = matchingSessions[0];
+      const targetRuta = ruta || session.ultima_ruta || '/';
 
-    if (!session) {
-      session = await ActiveSessions.findOne({
-        where: {
-          id_usuario: userId,
-          ip_address: ip,
-          dispositivo
-        },
-        order: [['ultimo_acceso', 'DESC']]
-      });
-    }
-
-    if (session) {
       await session.update({
         ultimo_acceso: now,
-        ultima_ruta: ruta,
+        ultima_ruta: targetRuta,
         id_ambito: id_ambito || session.id_ambito,
         user_agent: ua.substring(0, 500)
       });
+
+      // Purge any duplicate older sessions for the same user/ip/device
+      if (matchingSessions.length > 1) {
+        const duplicateIds = matchingSessions.slice(1).map(s => s.id_sesion);
+        await ActiveSessions.destroy({
+          where: { id_sesion: { [Op.in]: duplicateIds } }
+        }).catch(() => {});
+      }
     } else {
       session = await ActiveSessions.create({
         id_sesion: uuidv7(),
@@ -103,7 +144,7 @@ async function recordActivity(userId, req, extraData = {}) {
         ip_address: ip,
         user_agent: ua.substring(0, 500),
         dispositivo,
-        ultima_ruta: ruta,
+        ultima_ruta: ruta || '/',
         id_ambito: id_ambito,
         primera_conexion: now,
         ultimo_acceso: now
@@ -114,7 +155,7 @@ async function recordActivity(userId, req, extraData = {}) {
       id_sesion: session.id_sesion,
       lastDbWrite: nowTime,
       lastSeen: nowTime,
-      ruta,
+      ruta: session.ultima_ruta,
       id_ambito
     });
 
@@ -155,10 +196,33 @@ async function getActiveSessions(thresholdMinutes = 30) {
     order: [['ultimo_acceso', 'DESC']]
   });
 
+  // Deduplicate in memory by user + device + sanitized IP to guarantee exactly 1 row per device
+  const seenKeys = new Set();
+  const uniqueRawSessions = [];
+  const duplicateIdsToClean = [];
+
+  for (const sess of rawSessions) {
+    const cleanIp = extractClientIp({ headers: { 'x-forwarded-for': sess.ip_address } });
+    const key = `${sess.id_usuario}_${cleanIp}_${sess.dispositivo}`;
+    if (!seenKeys.has(key)) {
+      seenKeys.add(key);
+      uniqueRawSessions.push(sess);
+    } else {
+      duplicateIdsToClean.push(sess.id_sesion);
+    }
+  }
+
+  // Asynchronously purge duplicates from DB in background
+  if (duplicateIdsToClean.length > 0) {
+    ActiveSessions.destroy({
+      where: { id_sesion: { [Op.in]: duplicateIdsToClean } }
+    }).catch(() => {});
+  }
+
   let activeCount = 0;
   let idleCount = 0;
 
-  const sessions = rawSessions.map(sess => {
+  const sessions = uniqueRawSessions.map(sess => {
     const sessDate = new Date(sess.ultimo_acceso);
     const diffMs = now.getTime() - sessDate.getTime();
     const diffMinutes = Math.floor(diffMs / (60 * 1000));
@@ -171,6 +235,8 @@ async function getActiveSessions(thresholdMinutes = 30) {
       activeCount++;
     }
 
+    const cleanIp = extractClientIp({ headers: { 'x-forwarded-for': sess.ip_address } });
+
     return {
       id_sesion: sess.id_sesion,
       id_usuario: sess.id_usuario,
@@ -179,7 +245,7 @@ async function getActiveSessions(thresholdMinutes = 30) {
       perfil: sess.Usuario?.perfil || 'PM',
       activo: sess.Usuario?.activo ?? true,
       ambito: sess.Ambito ? { id_ambito: sess.Ambito.id_ambito, nombre: sess.Ambito.nombre, code: sess.Ambito.code } : null,
-      ip_address: sess.ip_address,
+      ip_address: cleanIp,
       dispositivo: sess.dispositivo,
       user_agent: sess.user_agent,
       ultima_ruta: sess.ultima_ruta,
