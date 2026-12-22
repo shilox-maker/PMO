@@ -228,7 +228,7 @@ export default function CreateProjectModal({
             : null),
       budget_notas: newProject.es_iniciativa_ligera || !newProject.budget_notas?.trim() ? null : newProject.budget_notas.trim(),
       id_pm: parseInt(newProject.id_pm, 10),
-      id_proveedor: !newProject.es_iniciativa_ligera && newProject.id_proveedor ? parseInt(newProject.id_proveedor, 10) : null,
+      id_proveedor: newProject.id_proveedor ? parseInt(newProject.id_proveedor, 10) : null,
       id_sede: parseInt(newProject.id_sede, 10),
       id_sede_distribuir: newProject.id_sede_distribuir ? parseInt(newProject.id_sede_distribuir, 10) : null,
       id_sponsor: newProject.id_sponsor ? parseInt(newProject.id_sponsor, 10) : null,
@@ -283,7 +283,7 @@ export default function CreateProjectModal({
                   setNewProject(prev => ({
                     ...prev,
                     es_iniciativa_ligera: isLigera,
-                    ...(isLigera ? { es_capex: false, codigo_capex: '', id_tipo_capex: '', id_subtipo_capex: '', id_proveedor: '', budget_inicial: '', budget_notas: '' } : {})
+                    ...(isLigera ? { es_capex: false, codigo_capex: '', id_tipo_capex: '', id_subtipo_capex: '', budget_inicial: '', budget_notas: '' } : {})
                   }));
                 }}
                 className="user-select"
@@ -369,23 +369,21 @@ export default function CreateProjectModal({
               </div>
             </div>
 
-            {/* Socio Tecnológico (Proveedor) - Solo Proyectos Estándar */}
-            {!newProject.es_iniciativa_ligera && (
-              <div className="form-group">
-                <label className="form-label">Socio Tecnológico</label>
-                <select 
-                  name="id_proveedor" 
-                  value={newProject.id_proveedor} 
-                  onChange={handleInputChange}
-                  className="user-select"
-                >
-                  <option value="">Seleccione Socio</option>
-                  {vendorsList.map(v => (
-                    <option key={v.id_proveedor} value={v.id_proveedor}>{v.nombre_razon_social}</option>
-                  ))}
-                </select>
-              </div>
-            )}
+            {/* Socio Tecnológico (Proveedor) */}
+            <div className="form-group">
+              <label className="form-label">Socio Tecnológico</label>
+              <select
+                name="id_proveedor"
+                value={newProject.id_proveedor}
+                onChange={handleInputChange}
+                className="user-select"
+              >
+                <option value="">Seleccione Socio</option>
+                {vendorsList.map(v => (
+                  <option key={v.id_proveedor} value={v.id_proveedor}>{v.nombre_razon_social}</option>
+                ))}
+              </select>
+            </div>
 
             {/* Ámbito de Trabajo */}
             <div className="form-group">

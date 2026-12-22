@@ -46,7 +46,7 @@ export const AmbitoSelectionModal = ({ isOpen, onClose }) => {
           flexDirection: 'column',
           gap: 20,
           boxShadow: '0 20px 50px rgba(0,0,0,0.5)',
-          border: '1px solid rgba(255, 255, 255, 0.12)'
+          border: '1px solid var(--md-sys-color-outline-variant)'
         }}
       >
         {/* Header con icono destacado */}
@@ -77,7 +77,7 @@ export const AmbitoSelectionModal = ({ isOpen, onClose }) => {
         {/* Lista de Ámbitos Opciones */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 4 }}>
           {ambitosList.length === 0 && !allowAllOption && (
-            <div style={{ padding: '20px 0', textAlign: 'center', color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.9rem' }}>
+            <div style={{ padding: '20px 0', textAlign: 'center', color: 'var(--md-sys-color-outline)', fontSize: '0.9rem' }}>
               {t('ambitos.loadingAmbitos', 'Cargando ámbitos disponibles...')}
             </div>
           )}
@@ -93,10 +93,10 @@ export const AmbitoSelectionModal = ({ isOpen, onClose }) => {
                 borderRadius: 12,
                 border: selectedAmbito === 'ALL'
                   ? '2px solid var(--md-sys-color-primary, #00c853)'
-                  : '1px solid rgba(255, 255, 255, 0.1)',
+                  : '1px solid var(--md-sys-color-outline-variant)',
                 background: selectedAmbito === 'ALL'
                   ? 'rgba(0, 200, 83, 0.12)'
-                  : 'rgba(255, 255, 255, 0.03)',
+                  : 'var(--md-sys-color-surface-container-high)',
                 color: 'var(--md-sys-color-on-surface, #fff)',
                 cursor: 'pointer',
                 textAlign: 'left',
@@ -104,12 +104,12 @@ export const AmbitoSelectionModal = ({ isOpen, onClose }) => {
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                <Globe size={22} style={{ color: selectedAmbito === 'ALL' ? 'var(--md-sys-color-primary, #00c853)' : '#888' }} />
+                <Globe size={22} style={{ color: selectedAmbito === 'ALL' ? 'var(--md-sys-color-primary, #00c853)' : 'var(--md-sys-color-outline)' }} />
                 <div>
                   <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>
                     {t('ambitos.allAmbitos', 'Todos los Ámbitos (Vista Global)')}
                   </div>
-                  <div style={{ fontSize: '0.8rem', color: 'rgba(255, 255, 255, 0.6)', marginTop: 2 }}>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--md-sys-color-outline)', marginTop: 2 }}>
                     {t('ambitos.allDescription', 'Acceso a la cartera consolidada de todos los departamentos.')}
                   </div>
                 </div>
@@ -123,7 +123,7 @@ export const AmbitoSelectionModal = ({ isOpen, onClose }) => {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#000'
+                  color: 'var(--md-sys-color-on-primary)'
                 }}>
                   <Check size={14} strokeWidth={3} />
                 </div>
@@ -146,10 +146,10 @@ export const AmbitoSelectionModal = ({ isOpen, onClose }) => {
                   borderRadius: 12,
                   border: isSelected
                     ? '2px solid var(--md-sys-color-primary, #00c853)'
-                    : '1px solid rgba(255, 255, 255, 0.1)',
+                    : '1px solid var(--md-sys-color-outline-variant)',
                   background: isSelected
                     ? 'rgba(0, 200, 83, 0.12)'
-                    : 'rgba(255, 255, 255, 0.03)',
+                    : 'var(--md-sys-color-surface-container-high)',
                   color: 'var(--md-sys-color-on-surface, #fff)',
                   cursor: 'pointer',
                   textAlign: 'left',
@@ -157,13 +157,13 @@ export const AmbitoSelectionModal = ({ isOpen, onClose }) => {
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                  <Building2 size={22} style={{ color: isSelected ? 'var(--md-sys-color-primary, #00c853)' : '#888' }} />
+                  <Building2 size={22} style={{ color: isSelected ? 'var(--md-sys-color-primary, #00c853)' : 'var(--md-sys-color-outline)' }} />
                   <div>
                     <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>
                       {amb.nombre}
                     </div>
                     {amb.descripcion && (
-                      <div style={{ fontSize: '0.8rem', color: 'rgba(255, 255, 255, 0.6)', marginTop: 2 }}>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--md-sys-color-outline)', marginTop: 2 }}>
                         {amb.descripcion}
                       </div>
                     )}
@@ -178,7 +178,7 @@ export const AmbitoSelectionModal = ({ isOpen, onClose }) => {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: '#000'
+                    color: 'var(--md-sys-color-on-primary)'
                   }}>
                     <Check size={14} strokeWidth={3} />
                   </div>
@@ -200,7 +200,10 @@ export const AmbitoSelectionModal = ({ isOpen, onClose }) => {
               alignItems: 'center',
               gap: 8,
               fontWeight: 600,
-              borderRadius: 10
+              borderRadius: 10,
+              opacity: 1,
+              backgroundColor: 'var(--md-sys-color-primary)',
+              color: 'var(--md-sys-color-on-primary)'
             }}
           >
             <span>{t('common.continue', 'Continuar')}</span>

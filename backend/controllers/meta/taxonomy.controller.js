@@ -31,7 +31,17 @@ const getPms = asyncHandler(async (req, res) => {
 });
 
 const getChangelog = asyncHandler(async (req, res) => {
-  const filePath = path.join(__dirname, '..', '..', '..', 'CHANGELOG.md');
+  // En despliegue (Azure), el paquete solo contiene el contenido de /backend como raíz del sitio,
+  // por lo que CHANGELOG.md se copia junto a él (ver scripts/build-azure-zip.ps1). En desarrollo
+  // local, el fichero vive un nivel por encima, en la raíz del monorepo.
+  const candidatePaths = [
+    path.join(__dirname, '..', '..', 'CHANGELOG.md'),
+    path.join(__dirname, '..', '..', '..', 'CHANGELOG.md')
+  ];
+  const filePath = candidatePaths.find(p => fs.existsSync(p));
+  if (!filePath) {
+    return res.status(404).json({ error: 'CHANGELOG.md no encontrado.' });
+  }
   const content = fs.readFileSync(filePath, 'utf8');
   res.json({ content });
 });

@@ -128,7 +128,7 @@ export default function CrModal({
 
   return (
     <div className="modal-overlay">
-      <div className="modal-content glass-panel" style={{ maxWidth: '640px', overflow: 'visible' }}>
+      <div className="modal-content glass-panel" style={{ maxWidth: '760px', overflow: 'visible' }}>
         <div className="modal-header">
           <h3 className="modal-title">{editingCr ? t('crModal.editTitle', 'Editar Solicitud de Cambio (CR)') : t('crModal.addTitle', 'Registrar Solicitud de Cambio (CR)')}</h3>
           <button className="icon-btn" onClick={onClose}>✕</button>
@@ -171,7 +171,7 @@ export default function CrModal({
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 16, marginBottom: 16 }}>
             <div className="form-group" style={{ position: 'relative' }}>
               <label className="form-label">{t('crModal.requester', 'Solicitante (Matriz RACI)')} *</label>
               <SearchableContactSelect 
@@ -219,7 +219,7 @@ export default function CrModal({
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, margin: '16px 0' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 16, margin: '16px 0' }}>
             <div className="form-group">
               <label className="m3-checkbox-label" style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                 <input 

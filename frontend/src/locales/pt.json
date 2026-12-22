@@ -122,6 +122,9 @@
     "submit": "Entrar",
     "submitting": "Acedendo...",
     "signInWith": "Iniciar sessão com",
+    "microsoftButton": "Iniciar sessão com a Microsoft",
+    "corporateHint": "Utilize a sua conta corporativa Dacsa (Entra ID)",
+    "useLocalAccount": "Aceder com utilizador e palavra-passe",
     "theme": "Tema",
     "themeOptions": {
       "dark": "Escuro",
@@ -250,7 +253,8 @@
     "successGenerate": "Backup gerado e salvo com sucesso.",
     "successRestore": "Base de dados restaurada com sucesso.",
     "errorGenerate": "Erro ao gerar o backup.",
-    "errorRestore": "Erro ao restaurar o backup."
+    "errorRestore": "Erro ao restaurar o backup.",
+    "listEmpty": "Ainda não há backups disponíveis."
   },
   "status": {
     "VERDE": "VERDE",
@@ -313,6 +317,8 @@
     "lastComment": "Último Comentário",
     "actions": "Ação",
     "noProjects": "Nenhum projeto encontrado.",
+    "recordCount_one": "{{count}} projeto",
+    "recordCount_other": "{{count}} projetos",
     "newProject": "Criar Projeto",
     "generateReport": "Gerar Relatório",
     "searchPlaceholder": "Pesquisar por nome, código ou tags...",
@@ -332,12 +338,34 @@
     "viewDetail": "Ver Ficha do Projeto",
     "viewFicha": "Ficha",
     "quickComment": "Comentar",
+    "openNewWindow": "Abrir em nova janela",
     "editProject": "Editar Projeto",
     "deleteProject": "Eliminar Projeto",
     "confirmDelete": "Tem a certeza que deseja eliminar este projeto?",
     "columnVisibility": "Personalizar colunas",
     "fixed": "Fixa",
     "resetDefault": "Redefinir padrão"
+  },
+  "quickCommentModal": {
+    "title": "Atualizar Status (Acompanhamento Rápido)",
+    "operationalWallBtn": "Mural Operacional (PM)",
+    "directionWallBtn": "Mural da Direção (Privado)",
+    "loadingDireccion": "Carregando última atualização da Direção...",
+    "loadingProyecto": "Carregando última atualização do Projeto...",
+    "editingProject": "Modifique a atualização do projeto",
+    "inThe": "no",
+    "operationalWallLabel": "Mural Operacional",
+    "directionWallLabel": "Mural da Direção",
+    "willBeSaved": "Será salvo como um novo registro cronológico.",
+    "placeholderDireccion": "Escreva a nota estratégica da direção...",
+    "placeholderProyecto": "Escreva a atualização semanal...",
+    "importantDireccion": "Chave para relatório da Direção",
+    "importantProyecto": "Importante (Mural / PDF)",
+    "publishing": "Publicando...",
+    "publishDireccion": "Publicar Nota da Direção",
+    "publishOperativo": "Publicar Atualização",
+    "emptyError": "O comentário não pode estar vazio.",
+    "saveError": "Erro ao salvar a atualização"
   },
   "projectForm": {
     "createTitle": "Criar Novo Projeto",
@@ -762,17 +790,20 @@
     "days15": "15 dias",
     "days30": "30 dias",
     "tasksHeader": "Tarefas do Projeto",
+    "risksHeader": "Revisão de Riscos",
     "commPlansHeader": "Planos de Comunicação",
     "overdue": "Atrasado",
     "dueToday": "Vence hoje",
     "dueInDays": "Vence em {{days}} dias",
+    "nextReview": "Próxima revisão",
     "noPending": "Tudo em dia! Sem pendências neste período.",
     "markComplete": "Marcar como concluída",
     "openReport": "Criar relatório",
     "taskCompleted": "Tarefa concluída",
     "loading": "A carregar pendentes...",
     "error": "Erro ao carregar pendentes",
-    "editTask": "Editar tarefa"
+    "editTask": "Editar tarefa",
+    "viewRisk": "Ver risco"
   },
   "reportModal": {
     "title": "Gerar Relatório de Carteira",
@@ -1085,5 +1116,12 @@
     "confirmDelete": "Tem a certeza de que deseja eliminar este relatório?",
     "deleteSuccess": "Relatório eliminado.",
     "badgeTooltip": "{{count}} incidentes/melhorias abertos"
+  },
+  "raciLegend": {
+    "title": "O que significam R, A, C e I?",
+    "R": "Responsável: executa o trabalho. Ex: o programador que constrói a integração.",
+    "A": "Aprovador: responde pelo resultado e dá a aprovação final (apenas um por tarefa). Ex: o sponsor que aprova a alteração de âmbito.",
+    "C": "Consultado: dá a sua opinião antes da decisão (comunicação bidirecional). Ex: o responsável de segurança que revê o desenho.",
+    "I": "Informado: é informado do progresso ou da decisão (comunicação unidirecional). Ex: o diretor de área que recebe o relatório mensal."
   }
 }

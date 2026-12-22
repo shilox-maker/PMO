@@ -106,6 +106,7 @@ describe('Último comentario en proyectos debe ser el más reciente marcado como
     expect(res.status).toBe(200);
     const p = res.body.find(item => item.id_proyecto === testProjectId);
     expect(p.ultimo_comentario).toBe('Hito Crítico: Revisión completada con éxito');
+    expect(p.ultimo_comentario_html).toBe('<p><strong>Hito Crítico</strong>: Revisión completada con éxito</p>');
   });
 
   test('4. Comentario ordinario posterior más reciente NO sobreescribe el comentario importante previo', async () => {
@@ -142,6 +143,7 @@ describe('Último comentario en proyectos debe ser el más reciente marcado como
     expect(res.status).toBe(200);
     const p = res.body.find(item => item.id_proyecto === testProjectId);
     expect(p.ultimo_comentario).toBe('Nuevo aviso crítico de dirección');
+    expect(p.ultimo_comentario_html).toBe('<p>Nuevo aviso crítico de dirección</p>');
   });
 
   test('6. En /api/portfolio/dashboard también se refleja el último comentario importante', async () => {

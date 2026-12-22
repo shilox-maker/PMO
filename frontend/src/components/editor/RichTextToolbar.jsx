@@ -1,6 +1,34 @@
-import React from 'react';
-import { Bold, Italic, List, ListOrdered, Palette, ChevronDown } from 'lucide-react';
+import React, { useState } from 'react';
+import { Bold, Italic, List, ListOrdered, Palette, ChevronDown, SmilePlus } from 'lucide-react';
 import AutoSaveStatus from './AutoSaveStatus';
+
+// Iconos (emoji) disponibles para insertar en el contenido, agrupados por uso habitual en PMO
+const ICONS = [
+  { emoji: '✅', label: 'Hecho / Aprobado' },
+  { emoji: '❌', label: 'Rechazado / No' },
+  { emoji: '⚠️', label: 'Aviso' },
+  { emoji: '🚩', label: 'Marcador' },
+  { emoji: '📌', label: 'Fijado' },
+  { emoji: '🎯', label: 'Objetivo' },
+  { emoji: '💡', label: 'Idea' },
+  { emoji: '🔥', label: 'Urgente' },
+  { emoji: '⭐', label: 'Destacado' },
+  { emoji: '📊', label: 'Datos / Informe' },
+  { emoji: '👍', label: 'De acuerdo' },
+  { emoji: '👎', label: 'En desacuerdo' },
+  { emoji: '🔒', label: 'Bloqueado' },
+  { emoji: '🔓', label: 'Desbloqueado' },
+  { emoji: '🚀', label: 'Lanzamiento' },
+  { emoji: '🏆', label: 'Hito / Logro' },
+  { emoji: '📎', label: 'Adjunto' },
+  { emoji: '🔴', label: 'Rojo (RAG)' },
+  { emoji: '🟡', label: 'Ámbar (RAG)' },
+  { emoji: '🟢', label: 'Verde (RAG)' },
+  { emoji: 'ℹ️', label: 'Información' },
+  { emoji: '🛑', label: 'Bloqueante' },
+  { emoji: '📅', label: 'Fecha' },
+  { emoji: '🔧', label: 'En progreso' }
+];
 
 export default function RichTextToolbar({
   onExecuteCommand,
@@ -10,6 +38,7 @@ export default function RichTextToolbar({
   saveStatus,
   lastSavedTime
 }) {
+  const [showIconPicker, setShowIconPicker] = useState(false);
   return (
     <div style={{
       display: 'flex',
@@ -82,7 +111,7 @@ export default function RichTextToolbar({
           <button 
             type="button"
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setShowColorPicker(!showColorPicker)}
+            onClick={() => { setShowColorPicker(!showColorPicker); setShowIconPicker(false); }}
             style={{ ...btnStyle, gap: '4px' }}
             title="Color de texto"
             onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--md-sys-color-surface-container-highest)'}
@@ -141,6 +170,74 @@ export default function RichTextToolbar({
                   <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: c.value, border: '1px solid var(--md-sys-color-outline)' }} />
                   <span>{c.name}</span>
                 </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div style={dividerStyle} />
+
+        {/* Icon (emoji) picker */}
+        <div style={{ position: 'relative' }}>
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => { setShowIconPicker(!showIconPicker); setShowColorPicker(false); }}
+            style={{ ...btnStyle, gap: '4px' }}
+            title="Insertar icono"
+            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--md-sys-color-surface-container-highest)'}
+            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+          >
+            <SmilePlus size={16} />
+            <ChevronDown size={12} />
+          </button>
+
+          {showIconPicker && (
+            <div
+              className="glass-panel"
+              style={{
+                position: 'absolute',
+                top: 'calc(100% + 4px)',
+                left: 0,
+                backgroundColor: 'var(--md-sys-color-surface-container-highest)',
+                border: '1px solid var(--md-sys-color-outline-variant)',
+                borderRadius: '8px',
+                padding: '8px',
+                zIndex: 10,
+                display: 'grid',
+                gridTemplateColumns: 'repeat(6, 1fr)',
+                gap: '2px',
+                boxShadow: 'var(--md-elevation-2)',
+                width: '204px'
+              }}
+            >
+              {ICONS.map(i => (
+                <button
+                  key={i.emoji}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    onExecuteCommand('insertText', i.emoji);
+                    setShowIconPicker(false);
+                  }}
+                  title={i.label}
+                  style={{
+                    padding: '4px',
+                    borderRadius: '4px',
+                    border: 'none',
+                    background: 'transparent',
+                    cursor: 'pointer',
+                    fontSize: '1.05rem',
+                    lineHeight: 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--md-sys-color-surface-container-high)'}
+                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                >
+                  {i.emoji}
+                </button>
               ))}
             </div>
           )}

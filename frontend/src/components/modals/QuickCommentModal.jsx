@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { RefreshCw, Star, ShieldAlert, MessageSquare } from 'lucide-react';
 import RichTextEditor from '../RichTextEditor';
 
-export default function QuickCommentModal({ isOpen, onClose, projectId, getAuthHeaders, onSuccess, canSeeDireccion }) {
+export default function QuickCommentModal({ isOpen, onClose, projectId, projectName, pmName, getAuthHeaders, onSuccess, canSeeDireccion }) {
+  const { t } = useTranslation();
   const [targetWall, setTargetWall] = useState('OPERATIVO'); // 'OPERATIVO' | 'DIRECCION'
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -44,7 +46,7 @@ export default function QuickCommentModal({ isOpen, onClose, projectId, getAuthH
 
   const handleSave = () => {
     if (!commentText || commentText.trim() === '' || commentText === '<br>') {
-      alert('El comentario no puede estar vacío.');
+      alert(t('quickCommentModal.emptyError'));
       return;
     }
     setSaving(true);
@@ -63,7 +65,7 @@ export default function QuickCommentModal({ isOpen, onClose, projectId, getAuthH
     })
       .then(async (res) => {
         const d = await res.json();
-        if (!res.ok) throw new Error(d.error || 'Error al guardar la actualización');
+        if (!res.ok) throw new Error(d.error || t('quickCommentModal.saveError'));
         return d;
       })
       .then(() => {
@@ -80,7 +82,7 @@ export default function QuickCommentModal({ isOpen, onClose, projectId, getAuthH
     <div className="modal-overlay">
       <div className="modal-content glass-panel" style={{ maxWidth: '600px' }}>
         <div className="modal-header">
-          <h3 className="modal-title">Actualizar Estado (Seguimiento Rápido)</h3>
+          <h3 className="modal-title">{t('quickCommentModal.title')}</h3>
           <button className="icon-btn" onClick={onClose} disabled={saving}>✕</button>
         </div>
 
@@ -93,7 +95,7 @@ export default function QuickCommentModal({ isOpen, onClose, projectId, getAuthH
               onClick={() => setTargetWall('OPERATIVO')}
               style={{ fontSize: '0.8rem', height: '32px', display: 'flex', alignItems: 'center', gap: 6 }}
             >
-              <MessageSquare size={14} /> Muro Operativo (PM)
+              <MessageSquare size={14} /> {t('quickCommentModal.operationalWallBtn')}
             </button>
             <button
               type="button"
@@ -110,7 +112,7 @@ export default function QuickCommentModal({ isOpen, onClose, projectId, getAuthH
                 color: targetWall === 'DIRECCION' ? '#fff' : '#007aff'
               }}
             >
-              <ShieldAlert size={14} /> Muro de Dirección (Privado)
+              <ShieldAlert size={14} /> {t('quickCommentModal.directionWallBtn')}
             </button>
           </div>
         )}
@@ -118,18 +120,21 @@ export default function QuickCommentModal({ isOpen, onClose, projectId, getAuthH
         {loading ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '200px', gap: 16 }}>
             <RefreshCw className="animate-spin" size={24} style={{ color: isDirection ? '#007aff' : 'var(--md-sys-color-primary)' }} />
-            <span>Precargando última actualización de {isDirection ? 'Dirección' : 'Proyecto'}...</span>
+            <span>{isDirection ? t('quickCommentModal.loadingDireccion') : t('quickCommentModal.loadingProyecto')}</span>
           </div>
         ) : (
           <div style={{ padding: '16px 0', display: 'flex', flexDirection: 'column', gap: 16 }}>
             <p style={{ color: 'var(--md-sys-color-on-surface-variant)', fontSize: '0.85rem' }}>
-              Modifique la actualización del proyecto <strong>{projectId}</strong> en el <strong>{isDirection ? 'Muro de Dirección' : 'Muro Operativo'}</strong>. Se guardará como un nuevo apunte cronológico.
+              {t('quickCommentModal.editingProject')} <strong>{projectId}</strong>
+              {projectName && <> — <strong>{projectName}</strong></>}
+              {pmName && <> ({t('projectsTable.pm')}: {pmName})</>}
+              {' '}{t('quickCommentModal.inThe')} <strong>{isDirection ? t('quickCommentModal.directionWallLabel') : t('quickCommentModal.operationalWallLabel')}</strong>. {t('quickCommentModal.willBeSaved')}
             </p>
 
-            <RichTextEditor 
+            <RichTextEditor
               value={commentText}
               onChange={setCommentText}
-              placeholder={isDirection ? "Escribe la nota estratégica de dirección..." : "Escribe la actualización semanal..."}
+              placeholder={isDirection ? t('quickCommentModal.placeholderDireccion') : t('quickCommentModal.placeholderProyecto')}
             />
 
             <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', marginTop: 8 }}>
@@ -142,7 +147,7 @@ export default function QuickCommentModal({ isOpen, onClose, projectId, getAuthH
                   className="m3-checkbox"
                 />
                 <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: isDirection ? '#007aff' : 'var(--priority-alta)', fontWeight: 600 }}>
-                  <Star size={14} fill={esImportante ? (isDirection ? '#007aff' : 'var(--priority-alta)') : 'none'} color={isDirection ? '#007aff' : undefined} /> {isDirection ? 'Clave para informe de Dirección' : 'Importante (Muro / PDF)'}
+                  <Star size={14} fill={esImportante ? (isDirection ? '#007aff' : 'var(--priority-alta)') : 'none'} color={isDirection ? '#007aff' : undefined} /> {isDirection ? t('quickCommentModal.importantDireccion') : t('quickCommentModal.importantProyecto')}
                 </span>
               </label>
             </div>
@@ -156,7 +161,7 @@ export default function QuickCommentModal({ isOpen, onClose, projectId, getAuthH
             onClick={onClose} 
             disabled={saving}
           >
-            Cancelar
+            {t('common.cancel')}
           </button>
           <button 
             type="button" 
@@ -172,7 +177,7 @@ export default function QuickCommentModal({ isOpen, onClose, projectId, getAuthH
             }}
           >
             {saving && <RefreshCw className="animate-spin" size={16} />}
-            {saving ? 'Publicando...' : (isDirection ? 'Publicar Nota de Dirección' : 'Publicar Actualización')}
+            {saving ? t('quickCommentModal.publishing') : (isDirection ? t('quickCommentModal.publishDireccion') : t('quickCommentModal.publishOperativo'))}
           </button>
         </div>
       </div>

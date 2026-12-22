@@ -49,6 +49,10 @@ Get-ChildItem -Path "$ROOT_DIR\backend" -Exclude "node_modules", ".env", "*.db",
 New-Item -ItemType Directory -Path "$STAGING_DIR\frontend" | Out-Null
 Copy-Item -Path "$ROOT_DIR\frontend\dist" -Destination "$STAGING_DIR\frontend\dist" -Recurse -Force
 
+# Copiar CHANGELOG.md (vive en la raíz del monorepo, fuera de /backend) para que
+# el endpoint GET /api/changelog lo encuentre en el despliegue (ver taxonomy.controller.js)
+Copy-Item -Path "$ROOT_DIR\CHANGELOG.md" -Destination "$STAGING_DIR\CHANGELOG.md" -Force
+
 Write-Host "  Estructura limpia generada en staging." -ForegroundColor Green
 
 # Usar .NET ZipArchive para garantizar separadores de ruta POSIX '/' compatibles con Linux

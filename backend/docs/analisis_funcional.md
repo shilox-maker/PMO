@@ -343,6 +343,8 @@ El servidor empaquetado en `backend/mcp/` implementa el estándar `@modelcontext
 1. **Stdio Transport:** Para consumo por agentes de consola local (`npm run mcp`).
 2. **HTTP / SSE Transport:** Endpoint Server-Sent Events (`backend/mcp/http.js`) para integraciones en la nube (ej: Copilot Studio).
 
+**Seguridad del transporte HTTP:** `/mcp/sse` y `/mcp/messages` exigen `MCP_API_KEY` (clave global) o una clave de `MCP_SCOPED_KEYS` (acceso restringido a un ámbito) vía `Authorization: Bearer` o `?api_key=`. En `NODE_ENV` `production`/`pre` el arranque falla (`assertMcpAuthConfig`) si no hay claves o se usa la de `.env.example`, y el middleware nunca concede el bypass sin clave. Solo en desarrollo/test se permite operar sin claves (con aviso por consola).
+
 ### 7.2. Catálogo de Herramientas (Tools Expuestas) y JSON Schemas
 1. `list_projects`: Parámetros `{ status?: string, departmentId?: number }`.
 2. `get_project_detail`: Parámetros `{ projectId: string | number }`.

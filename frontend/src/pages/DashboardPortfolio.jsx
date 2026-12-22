@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { useMetadata } from '../context/MetadataContext';
-import { Filter, PieChart } from 'lucide-react';
+import { Filter, PieChart, ExternalLink } from 'lucide-react';
 import { useTableColumns } from '../hooks/useTableColumns';
 import usePersistentFilters from '../hooks/usePersistentFilters';
 import ProjectsFilterPanel from '../components/projects/ProjectsFilterPanel';
@@ -465,13 +465,23 @@ export default function DashboardPortfolio({ onViewProject }) {
                       )}
                       {visibleColumnsMap.accion && (
                         <td style={{ textAlign: 'center' }}>
-                          <button
-                            className="m3-btn m3-btn-outline"
-                            onClick={() => onViewProject && onViewProject(p.id_proyecto)}
-                            style={{ padding: '2px 8px', fontSize: '0.75rem' }}
-                          >
-                            {t('projectsTable.viewFicha')}
-                          </button>
+                          <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
+                            <button
+                              className="m3-btn m3-btn-outline"
+                              onClick={() => onViewProject && onViewProject(p.id_proyecto)}
+                              style={{ padding: '2px 8px', fontSize: '0.75rem' }}
+                            >
+                              {t('projectsTable.viewFicha')}
+                            </button>
+                            <button
+                              className="m3-btn m3-btn-outline"
+                              onClick={() => window.open('/proyecto/' + p.id_proyecto, '_blank')}
+                              style={{ padding: '2px 6px', fontSize: '0.75rem' }}
+                              title={t('projectsTable.openNewWindow')}
+                            >
+                              <ExternalLink size={13} />
+                            </button>
+                          </div>
                         </td>
                       )}
                     </tr>

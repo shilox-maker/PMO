@@ -1,9 +1,8 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation, useParams, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { MetadataProvider } from './context/MetadataContext';
-import { getMsalInstance } from './config/msal';
 // Lazy-loaded pages — solo se descargan al navegar a cada ruta
 const Projects           = React.lazy(() => import('./pages/Projects'));
 const ProjectDetail      = React.lazy(() => import('./pages/ProjectDetail'));
@@ -27,12 +26,13 @@ import EmailReportModal from './components/modals/EmailReportModal';
 import TaskModal from './components/modals/TaskModal';
 import UserManualModal from './components/modals/UserManualModal';
 import FeedbackModal from './components/modals/FeedbackModal';
+import LoginScreen from './components/auth/LoginScreen';
 import { API_URL } from './config/api';
 import { validatePassword } from './utils/passwordValidation';
 import { useTranslation } from 'react-i18next';
 import {
-  Briefcase, BookOpen, Sun, Moon, Activity, Calendar, Building,
-  Settings, LogOut, RefreshCw, User, Lock, Mail, Building2, Key, Info, PieChart, Search, Globe,
+  Briefcase, BookOpen, Activity, Calendar, Building,
+  Settings, LogOut, RefreshCw, User, Building2, Key, Info, PieChart, Search,
   ChevronLeft, ChevronRight, Bell, HelpCircle, MessageSquarePlus
 } from 'lucide-react';
 import pkg from '../package.json';
@@ -123,348 +123,6 @@ function ChangePasswordModal({ isOpen, onClose }) {
       </div>
     </div>,
     document.body
-  );
-}
-
-function LoginScreen() {
-  const { t } = useTranslation();
-  const { login, loginAzure, theme, toggleTheme, language, changeLanguage } = useAuth();
-  const [correo, setCorreo] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(() => {
-    // Si la URL viene de la redirección de Microsoft (code= o error=), iniciar con loading=true para evitar parpadeos
-    const url = window.location.search + window.location.hash;
-    return url.includes('code=') || url.includes('error=');
-  });
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-    login(correo, password)
-      .catch(err => {
-        setError(err.message);
-        setLoading(false);
-      });
-  };
-
-  useEffect(() => {
-    // Procesar retorno de autenticación de Microsoft Entra ID al cargar la página
-    const checkAzureSession = async () => {
-      if (import.meta.env.VITE_AZURE_MOCK === 'true') return;
-      if (localStorage.getItem('pm_token')) return; // Ya está autenticado en PMO
-      if (localStorage.getItem('pmo_logged_out') === 'true') return; // Usuario cerró sesión explícitamente
-
-      const urlParams = window.location.search + window.location.hash;
-      const hasCode = urlParams.includes('code=') || urlParams.includes('error=');
-
-      try {
-        const msalInstance = await getMsalInstance();
-        if (!msalInstance) return;
-
-        const accounts = msalInstance.getAllAccounts();
-        if (hasCode || (accounts && accounts.length > 0)) {
-          setLoading(true); // Activar spinner inmediatamente para evitar parpadeo de la pantalla de login
-        }
-
-        // 1. Verificar si hay respuesta de redirección pendiente
-        let response = await msalInstance.handleRedirectPromise().catch(() => null);
-
-        // 2. Si MSAL ya procesó el token en la redirección, buscar cuenta en la caché local
-        if (!response && accounts && accounts.length > 0) {
-          response = await msalInstance.acquireTokenSilent({
-            scopes: ['user.read'],
-            account: accounts[0]
-          }).catch(() => null);
-        }
-
-        // 3. Con el token de Microsoft, autenticar en el backend de PMO
-        if (response && response.idToken) {
-          console.log('[App] Token de Microsoft listo. Autenticando usuario:', response.account?.username);
-          await loginAzure(response.idToken);
-        }
-      } catch (err) {
-        console.error('[App] Error al verificar sesión de Azure AD:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    checkAzureSession();
-  }, []);
-
-  const handleAzureLogin = async () => {
-    setError('');
-    setLoading(true);
-    // Limpiar cualquier bloqueo de interacción pendiente previo y el flag de logout explícito
-    try {
-      localStorage.removeItem('pmo_logged_out');
-      localStorage.removeItem('msal.interaction.status');
-      sessionStorage.removeItem('msal.interaction.status');
-    } catch (_) {}
-
-    if (import.meta.env.VITE_AZURE_MOCK === 'true') {
-      loginAzure('mock-token-rmoreno')
-        .catch(err => {
-          setError(err.message);
-          setLoading(false);
-        });
-    } else {
-      try {
-        const msalInstance = await getMsalInstance();
-        if (!msalInstance) {
-          setError('La autenticación con Azure AD requiere una conexión segura (HTTPS).');
-          setLoading(false);
-          return;
-        }
-        console.log('[App] Redirigiendo a Microsoft Entra ID...');
-        await msalInstance.loginRedirect({ scopes: ['user.read'] });
-      } catch (err) {
-        console.error('[App] Fallo la redireccion a Azure AD:', err);
-        const msg = err?.message || err?.errorMessage || JSON.stringify(err) || 'Error al redirigir a Azure AD.';
-        setError(msg);
-        setLoading(false);
-      }
-    }
-  };
-
-  return (
-    <div className="login-container" style={{
-      position: 'relative',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: '100vh',
-      backgroundColor: 'var(--md-sys-color-background)',
-      color: 'var(--md-sys-color-on-background)',
-      padding: '20px',
-      fontFamily: "'Outfit', sans-serif",
-      transition: 'background-color 0.3s ease, color 0.3s ease'
-    }}>
-      {/* Top Header Bar Banner */}
-      <div style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        height: '42px',
-        display: 'flex',
-        alignItems: 'center',
-        zIndex: 10
-      }}>
-        <div style={{
-          backgroundColor: '#FFB800',
-          color: '#ffffff',
-          fontWeight: 700,
-          fontSize: '0.85rem',
-          padding: '0 24px',
-          height: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          borderRight: '1px solid rgba(255, 255, 255, 0.4)'
-        }}>
-          PMO Control Tower
-        </div>
-        <div style={{
-          backgroundColor: '#1A5B36',
-          flexGrow: 1,
-          height: '100%'
-        }}></div>
-      </div>
-
-      <div style={{
-        maxWidth: '440px',
-        width: '100%',
-        padding: '36px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '24px',
-        borderRadius: '16px',
-        backgroundColor: 'var(--md-sys-color-surface)',
-        border: '1px solid var(--md-sys-color-outline-variant)',
-        boxShadow: theme === 'dark' ? '0 10px 30px rgba(0, 0, 0, 0.4)' : '0 10px 30px rgba(0, 0, 0, 0.05)',
-        textAlign: 'center',
-        marginTop: '42px',
-        transition: 'background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease'
-      }}>
-        {/* Dacsa Group Official Logo */}
-        <div style={{ margin: '0 auto', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-          <img
-            src="/Dacsa-group-Logo-1-1.svg"
-            alt="Dacsa Group"
-            style={{
-              height: '56px',
-              width: 'auto',
-              maxWidth: '220px',
-              objectFit: 'contain',
-              padding: theme === 'dark' ? '6px 14px' : '0',
-              borderRadius: '8px',
-              backgroundColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.92)' : 'transparent',
-              boxShadow: theme === 'dark' ? '0 2px 8px rgba(0, 0, 0, 0.2)' : 'none',
-              transition: 'background-color 0.3s ease, padding 0.3s ease, box-shadow 0.3s ease'
-            }}
-          />
-        </div>
-
-        <div>
-          <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--md-sys-color-on-surface)', margin: '4px 0 2px 0' }}>Dacsa Group – PMO Control Tower</h3>
-          <p style={{ fontSize: '0.75rem', color: 'var(--md-sys-color-outline)', margin: 0 }}>{t('loginScreen.subtitle')}</p>
-        </div>
-
-        {error && (
-          <div style={{
-            backgroundColor: 'rgba(255, 69, 58, 0.1)',
-            color: '#ff3b30',
-            padding: '10px 14px',
-            borderRadius: '8px',
-            fontSize: '0.8rem',
-            fontWeight: 500,
-            border: '1px solid rgba(255, 69, 58, 0.2)'
-          }}>{error}</div>
-        )}
-
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px', textAlign: 'left' }}>
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', color: 'var(--md-sys-color-on-surface)' }}>
-              <Mail size={12} /> {t('loginScreen.emailLabel')}
-            </label>
-            <input
-              type="email"
-              required
-              className="m3-input"
-              style={{
-                padding: '10px 14px',
-                fontSize: '0.9rem',
-                color: 'var(--md-sys-color-on-surface)',
-                backgroundColor: 'var(--md-sys-color-surface-container-high)',
-                border: '1px solid var(--md-sys-color-outline-variant)',
-                borderRadius: '8px'
-              }}
-              placeholder={t('loginScreen.emailPlaceholder')}
-              value={correo}
-              onChange={(e) => setCorreo(e.target.value)}
-            />
-          </div>
-
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', color: 'var(--md-sys-color-on-surface)' }}>
-              <Lock size={12} /> {t('loginScreen.passwordLabel')}
-            </label>
-            <input
-              type="password"
-              required
-              className="m3-input"
-              style={{
-                padding: '10px 14px',
-                fontSize: '0.9rem',
-                color: 'var(--md-sys-color-on-surface)',
-                backgroundColor: 'var(--md-sys-color-surface-container-high)',
-                border: '1px solid var(--md-sys-color-outline-variant)',
-                borderRadius: '8px'
-              }}
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-
-          <button type="submit" disabled={loading} className="m3-btn" style={{ marginTop: '8px', height: '42px', backgroundColor: '#1A5B36', color: '#ffffff', borderRadius: '8px', fontSize: '0.9rem', fontWeight: 600, width: '100%', cursor: loading ? 'not-allowed' : 'pointer' }}>
-            {loading ? t('loginScreen.submitting') : t('loginScreen.submit')}
-          </button>
-        </form>
-
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, borderTop: '1px solid var(--md-sys-color-outline-variant)', paddingTop: '16px' }}>
-          <span style={{ fontSize: '0.8rem', color: 'var(--md-sys-color-outline)' }}>{t('loginScreen.signInWith')}</span>
-          <div 
-            style={{ 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'center', 
-              gap: 8, 
-              cursor: 'pointer', 
-              color: '#0078d4', 
-              fontWeight: 600, 
-              fontSize: '0.85rem' 
-            }} 
-            onClick={handleAzureLogin}
-          >
-            <svg width="14" height="14" viewBox="0 0 16 16">
-              <rect x="0" y="0" width="7" height="7" fill="#f25022" />
-              <rect x="9" y="0" width="7" height="7" fill="#7fba00" />
-              <rect x="0" y="9" width="7" height="7" fill="#00a4ef" />
-              <rect x="9" y="9" width="7" height="7" fill="#ffb900" />
-            </svg>
-            <span style={{ textDecoration: 'underline' }}>Azure AD</span>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: '8px', flexWrap: 'wrap' }}>
-          {/* Segmented language selector */}
-          <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            borderRadius: '8px',
-            padding: '2px',
-            backgroundColor: 'var(--md-sys-color-surface-container-high)',
-            border: '1px solid var(--md-sys-color-outline-variant)',
-            gap: 2
-          }}>
-            <span style={{ padding: '0 6px', color: 'var(--md-sys-color-outline)', display: 'flex', alignItems: 'center' }}>
-              <Globe size={13} />
-            </span>
-            {['es', 'en', 'pt'].map((langCode) => {
-              const isSelected = (language || 'es').toLowerCase().startsWith(langCode);
-              return (
-                <button
-                  key={langCode}
-                  type="button"
-                  onClick={() => changeLanguage(langCode)}
-                  style={{
-                    padding: '4px 8px',
-                    fontSize: '0.75rem',
-                    fontWeight: isSelected ? 700 : 500,
-                    borderRadius: '6px',
-                    border: 'none',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease',
-                    backgroundColor: isSelected ? '#1A5B36' : 'transparent',
-                    color: isSelected ? '#ffffff' : 'var(--md-sys-color-outline)'
-                  }}
-                  title={langCode === 'es' ? 'Español' : langCode === 'en' ? 'English' : 'Português'}
-                >
-                  {langCode.toUpperCase()}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Theme toggle button */}
-          <button 
-            type="button"
-            onClick={toggleTheme} 
-            style={{ 
-              borderRadius: '8px', 
-              fontSize: '0.75rem', 
-              fontWeight: 600,
-              padding: '6px 12px', 
-              backgroundColor: 'var(--md-sys-color-surface-container-high)', 
-              color: 'var(--md-sys-color-on-surface)',
-              border: '1px solid var(--md-sys-color-outline-variant)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              cursor: 'pointer',
-              transition: 'all 0.15s ease'
-            }}
-            title={t('loginScreen.theme')}
-          >
-            {theme === 'dark' ? <Moon size={14} style={{ color: '#6dd4a0' }} /> : <Sun size={14} style={{ color: '#FFB800' }} />}
-            <span>{t(`loginScreen.themeOptions.${theme}`, theme === 'dark' ? 'Oscuro' : 'Dacsa')}</span>
-          </button>
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -854,9 +512,38 @@ function MainAppContent() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const handleViewProject = (id) => navigate('/proyecto/' + id);
-  const handleViewVendor = (id) => navigate('/proveedor/' + id);
+  // Recuerda el scroll de cada ruta (ej. listado de Proyectos) para restaurarlo al volver
+  // desde una ficha de detalle, evitando que la lista salte arriba del todo (IDEA-87).
+  const contentWrapperRef = useRef(null);
+  const scrollPositions = useRef({});
+
+  const saveScrollPosition = () => {
+    if (contentWrapperRef.current) {
+      scrollPositions.current[location.pathname] = contentWrapperRef.current.scrollTop;
+    }
+  };
+
+  const handleViewProject = (id) => { saveScrollPosition(); navigate('/proyecto/' + id); };
+  const handleViewVendor = (id) => { saveScrollPosition(); navigate('/proveedor/' + id); };
   const handleBack = () => navigate(-1);
+
+  useEffect(() => {
+    const target = scrollPositions.current[location.pathname];
+    const el = contentWrapperRef.current;
+    if (target === undefined || !el) return;
+
+    el.scrollTop = target;
+    const observer = new MutationObserver(() => {
+      el.scrollTop = target;
+    });
+    observer.observe(el, { childList: true, subtree: true });
+    const stopId = setTimeout(() => observer.disconnect(), 2000);
+
+    return () => {
+      observer.disconnect();
+      clearTimeout(stopId);
+    };
+  }, [location.pathname]);
 
   const getPageTitle = () => {
     if (location.pathname.startsWith('/proyectos') || location.pathname === '/') return t('pageTitles.projects');
@@ -965,7 +652,7 @@ function MainAppContent() {
           </div>
 
           {/* Dynamic content rendering */}
-          <div className="content-wrapper">
+          <div className="content-wrapper" ref={contentWrapperRef}>
             <React.Suspense fallback={
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh', gap: 12, color: 'var(--md-sys-color-outline)' }}>
                 <RefreshCw className="animate-spin" size={20} style={{ color: 'var(--md-sys-color-primary)' }} />
@@ -1040,6 +727,7 @@ function MainAppContent() {
           getAuthHeaders={getAuthHeaders}
           onOpenReportModal={handleOpenReportModal}
           onEditTask={handleEditTask}
+          onViewProject={handleViewProject}
           refreshTrigger={assistantRefreshTrigger}
           onDataChanged={fetchBadgeCount}
         />

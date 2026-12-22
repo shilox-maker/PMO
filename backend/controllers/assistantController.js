@@ -1,58 +1,15 @@
 const { Op } = require('sequelize');
-const { 
-  Proyectos, 
-  Tareas, 
-  PlanesComunicacion, 
+const {
+  Proyectos,
+  Tareas,
+  Riesgos,
+  PlanesComunicacion,
   PlanComunicacionLog,
   Usuarios,
   ContactosProveedor
 } = require('../models/index');
 const { asyncHandler } = require('../middlewares/errorHandler');
-
-// Auxiliar: Calcula si un plan de comunicación tiene ejecución pendiente en los próximos N días
-function isPlanPendingInWindow(plan, logs, startDate, endDate) {
-  const periodicity = (plan.periodicidad || '').toLowerCase();
-  let nextDate = null;
-  const today = new Date(startDate);
-  today.setHours(0, 0, 0, 0);
-
-  if (periodicity.includes('semanal')) {
-    const targetDay = Number(plan.dia_semana) || 1; // 1: Lunes ... 7: Domingo
-    const currentDay = today.getDay() === 0 ? 7 : today.getDay();
-    let diff = targetDay - currentDay;
-    if (diff < 0) diff += 7;
-    nextDate = new Date(today);
-    nextDate.setDate(today.getDate() + diff);
-  } else if (periodicity.includes('mensual')) {
-    const targetDay = Number(plan.dia_mes) || 1;
-    nextDate = new Date(today.getFullYear(), today.getMonth(), targetDay);
-    if (nextDate < today) {
-      nextDate = new Date(today.getFullYear(), today.getMonth() + 1, targetDay);
-    }
-  } else {
-    nextDate = new Date(today);
-  }
-
-  if (!nextDate || nextDate > endDate) return null;
-
-  // Inicio del ciclo para la próxima fecha
-  const cycleStart = new Date(nextDate);
-  if (periodicity.includes('semanal')) {
-    cycleStart.setDate(nextDate.getDate() - 6);
-  } else if (periodicity.includes('mensual')) {
-    cycleStart.setDate(1);
-  }
-  cycleStart.setHours(0, 0, 0, 0);
-
-  // Verificar si ya se envió un informe para el ciclo actual
-  const hasRecentLog = logs.some(log => {
-    if (log.id_plan_comunicacion !== plan.id) return false;
-    const logDate = new Date(log.fecha_envio || log.createdAt);
-    return logDate >= cycleStart && logDate <= nextDate;
-  });
-
-  return hasRecentLog ? null : nextDate;
-}
+const { isPlanPendingInWindow, filterPendingRisks } = require('../services/pendingAssistant.service');
 
 const getPendingAssistant = asyncHandler(async (req, res) => {
   const pmId = req.currentPmId;
@@ -95,6 +52,13 @@ const getPendingAssistant = asyncHandler(async (req, res) => {
     return effDate <= endDate;
   });
 
+  // Obtener riesgos activos con próxima revisión vencida o dentro de la ventana
+  const allRisks = await Riesgos.findAll({
+    where: { id_proyecto: { [Op.in]: projectIds }, estado_riesgo: 'ACTIVO' },
+    order: [['fecha_proxima_revision', 'ASC']]
+  });
+  const filteredRisks = filterPendingRisks(allRisks, endDate);
+
   // Obtener planes de comunicación activos
   const commPlans = await PlanesComunicacion.findAll({
     where: {
@@ -125,6 +89,7 @@ const getPendingAssistant = asyncHandler(async (req, res) => {
       uuid_v7: p.uuid_v7,
       nombre_proyecto: p.nombre_proyecto,
       tareas: [],
+      riesgos: [],
       planesComunicacion: []
     };
   });
@@ -149,6 +114,21 @@ const getPendingAssistant = asyncHandler(async (req, res) => {
     if (projectMap[t.id_proyecto]) { projectMap[t.id_proyecto].tareas.push(item); totalPendingCount++; }
   });
 
+  // Mapear riesgos con revisión pendiente
+  filteredRisks.forEach(r => {
+    const isOverdue = new Date(r.fecha_proxima_revision) < startDate;
+    const item = {
+      id_riesgo: r.id_riesgo,
+      id_proyecto: r.id_proyecto,
+      titulo_riesgo: r.titulo_riesgo,
+      probabilidad: r.probabilidad,
+      impacto: r.impacto,
+      fecha_proxima_revision: r.fecha_proxima_revision,
+      isOverdue
+    };
+    if (projectMap[r.id_proyecto]) { projectMap[r.id_proyecto].riesgos.push(item); totalPendingCount++; }
+  });
+
   // Mapear planes de comunicación
   commPlans.forEach(cp => {
     const nextDate = isPlanPendingInWindow(cp, commLogs, startDate, endDate);
@@ -158,7 +138,7 @@ const getPendingAssistant = asyncHandler(async (req, res) => {
     }
   });
 
-  const projectsWithPending = Object.values(projectMap).filter(p => p.tareas.length > 0 || p.planesComunicacion.length > 0);
+  const projectsWithPending = Object.values(projectMap).filter(p => p.tareas.length > 0 || p.riesgos.length > 0 || p.planesComunicacion.length > 0);
   res.json({ totalPendingCount, projects: projectsWithPending });
 });
 

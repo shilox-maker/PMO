@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronRight, ChevronDown, CheckCircle2, Clock } from 'lucide-react';
+import { ChevronRight, ChevronDown, CheckCircle2, Clock, ExternalLink } from 'lucide-react';
 
 const RAG_COLORS = {
   VERDE: 'var(--color-rag-green)',
@@ -116,6 +116,13 @@ export function ProjectTimelineLabel({ project, isExpanded, onToggleExpand, onVi
           <span className="timeline-label-id">{project.id_proyecto}</span>
           <span className="timeline-label-name">{project.nombre_proyecto}</span>
         </div>
+        <button
+          onClick={(e) => { e.stopPropagation(); window.open('/proyecto/' + project.id_proyecto, '_blank'); }}
+          title="Abrir en nueva ventana"
+          style={{ background: 'none', border: 'none', cursor: 'pointer', opacity: 0.6, padding: '0 6px', display: 'flex', alignItems: 'center' }}
+        >
+          <ExternalLink size={13} />
+        </button>
       </div>
 
       {isExpanded && tasks.map((tItem) => (

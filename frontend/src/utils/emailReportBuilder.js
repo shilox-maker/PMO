@@ -168,8 +168,13 @@ export function buildProjectEmailHtml(project, reportOptions, committeeName) {
   const calc = project.calculations || {};
   const dateStr = new Date().toLocaleDateString('es-ES');
   const estadoStr = project.Estado?.nombre_estado || project.estado || 'En Ejecución';
-  const saludStr = project.salud_proyecto !== null && project.salud_proyecto !== undefined ? `${project.salud_proyecto}%` : 'N/A';
-  
+  const rag = (project.indicador_rag || 'VERDE').toUpperCase();
+  const ragIcon = rag === 'ROJO' ? '🔴' : (rag === 'AMARILLO' ? '🟡' : '🟢');
+  const ragColor = rag === 'ROJO' ? '#dc2626' : (rag === 'AMARILLO' ? '#d97706' : '#16a34a');
+  const avancePct = project.avance_porcentaje !== null && project.avance_porcentaje !== undefined
+    ? project.avance_porcentaje
+    : (calc.avance_porcentaje ?? 0);
+
   const fechaFinInicial = project.fecha_fin_inicial ? new Date(project.fecha_fin_inicial).toLocaleDateString('es-ES') : '—';
   const fechaFinEstimada = calc.fecha_fin_estimada ? new Date(calc.fecha_fin_estimada).toLocaleDateString('es-ES') : fechaFinInicial;
   const diasRetraso = calc.dias_retraso_aprobados || 0;
@@ -207,15 +212,15 @@ export function buildProjectEmailHtml(project, reportOptions, committeeName) {
         <table width="100%" cellPadding="12" cellSpacing="0" border="0" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;">
           <tr>
             <td width="50%" valign="top" style="border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0;">
-              <div style="font-size: 11px; color: #64748b; font-weight: bold; text-transform: uppercase;">Estado y Salud General</div>
+              <div style="font-size: 11px; color: #64748b; font-weight: bold; text-transform: uppercase;">Estado y Semáforo RAG</div>
               <div style="font-size: 14px; font-weight: bold; margin-top: 4px; color: #0f172a; display: flex; align-items: center; justify-content: space-between;">
-                <span style="display: inline-block; padding: 3px 10px; background-color: #dcfce7; color: #166534; border-radius: 12px; font-size: 12px;">🟢 ${estadoStr}</span>
-                <span style="color: #2563eb; font-size: 16px;">${saludStr}</span>
+                <span style="display: inline-block; padding: 3px 10px; background-color: #dcfce7; color: #166534; border-radius: 12px; font-size: 12px;">${estadoStr}</span>
+                <span style="color: ${ragColor}; font-size: 12px; font-weight: 700; background: rgba(0,0,0,0.04); padding: 2px 8px; border-radius: 12px;">${ragIcon} ${rag}</span>
               </div>
             </td>
             <td width="50%" valign="top" style="border-bottom: 1px solid #e2e8f0;">
-              <div style="font-size: 11px; color: #64748b; font-weight: bold; text-transform: uppercase;">Avance de Tiempo</div>
-              <div style="font-size: 14px; font-weight: bold; margin-top: 4px; color: #334155;">${calc.tiempoTranscurridoPorcentaje ?? 0}%</div>
+              <div style="font-size: 11px; color: #64748b; font-weight: bold; text-transform: uppercase;">Avance del Proyecto</div>
+              <div style="font-size: 14px; font-weight: bold; margin-top: 4px; color: #334155;">${avancePct}%</div>
             </td>
           </tr>
           <tr>

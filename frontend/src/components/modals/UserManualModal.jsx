@@ -60,7 +60,9 @@ export default function UserManualModal({ isOpen, onClose }) {
   // Extract Table of Contents structure from markdown
   const tocItems = useMemo(() => {
     if (!rawMarkdown) return [];
-    const lines = rawMarkdown.split('\n');
+    // Split on CRLF or LF: un salto de línea CRLF sin normalizar deja un '\r' colgando
+    // al final de cada línea, y como `.` no matchea `\r`, las regex de heading no matcheaban nunca.
+    const lines = rawMarkdown.split(/\r\n|\n/);
     const items = [];
 
     lines.forEach((line) => {

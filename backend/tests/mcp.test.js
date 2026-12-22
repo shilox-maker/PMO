@@ -2,7 +2,7 @@ const { sequelize, Ambitos, Proyectos, EstadosProyecto, Sedes, Usuarios } = requ
 const { listAmbitosTool } = require('../mcp/tools/ambitos');
 const { listProjectsTool, getProjectDetailTool } = require('../mcp/tools/projects');
 const { getPmoSummaryTool, getProjectSummaryTool } = require('../mcp/tools/summary');
-const { verifyMcpApiKey } = require('../mcp/http');
+const { verifyMcpApiKey, assertMcpAuthConfig } = require('../mcp/http');
 
 describe('MCP Server Tools & Scope Security Integration Tests', () => {
   let testAmbito1;
@@ -135,5 +135,68 @@ describe('MCP Server Tools & Scope Security Integration Tests', () => {
     verifyMcpApiKey(req, res, next);
     expect(next).toHaveBeenCalled();
     expect(req.mcpScope).toEqual({ isGlobal: false, id_ambito: testAmbito2.id_ambito });
+  });
+
+  describe('MCP auth hardening (IDEA-91)', () => {
+    const originalEnv = { ...process.env };
+    const mockRes = () => ({ status: jest.fn().mockReturnThis(), json: jest.fn() });
+
+    afterEach(() => {
+      process.env = { ...originalEnv };
+    });
+
+    test('sin claves + NODE_ENV=production → 401 (sin bypass)', () => {
+      delete process.env.MCP_API_KEY;
+      delete process.env.MCP_SCOPED_KEYS;
+      process.env.NODE_ENV = 'production';
+
+      const req = { headers: {}, query: {} };
+      const res = mockRes();
+      const next = jest.fn();
+
+      verifyMcpApiKey(req, res, next);
+      expect(next).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(401);
+    });
+
+    test('sin claves + NODE_ENV=test → bypass con scope global', () => {
+      delete process.env.MCP_API_KEY;
+      delete process.env.MCP_SCOPED_KEYS;
+      process.env.NODE_ENV = 'test';
+
+      const req = { headers: {}, query: {} };
+      const next = jest.fn();
+
+      verifyMcpApiKey(req, mockRes(), next);
+      expect(next).toHaveBeenCalled();
+      expect(req.mcpScope).toEqual({ isGlobal: true, id_ambito: null });
+    });
+
+    test('clave incorrecta → 401', () => {
+      process.env.MCP_API_KEY = 'clave_buena';
+      delete process.env.MCP_SCOPED_KEYS;
+
+      const req = { headers: { authorization: 'Bearer clave_mala' }, query: {} };
+      const res = mockRes();
+      const next = jest.fn();
+
+      verifyMcpApiKey(req, res, next);
+      expect(next).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(401);
+    });
+
+    test('assertMcpAuthConfig lanza en production sin claves o con la clave por defecto', () => {
+      delete process.env.MCP_SCOPED_KEYS;
+      process.env.NODE_ENV = 'production';
+
+      delete process.env.MCP_API_KEY;
+      expect(() => assertMcpAuthConfig()).toThrow(/MCP_API_KEY/);
+
+      process.env.MCP_API_KEY = 'pmo_mcp_secret_key_2026_change_in_prod';
+      expect(() => assertMcpAuthConfig()).toThrow(/MCP_API_KEY/);
+
+      process.env.MCP_API_KEY = 'clave_real_prod';
+      expect(() => assertMcpAuthConfig()).not.toThrow();
+    });
   });
 });

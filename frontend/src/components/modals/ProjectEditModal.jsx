@@ -133,7 +133,7 @@ export default function ProjectEditModal({
             : null),
       budget_notas: form.es_iniciativa_ligera || !form.budget_notas?.trim() ? null : form.budget_notas.trim(),
       id_pm: form.id_pm ? parseInt(form.id_pm, 10) : null,
-      id_proveedor: !form.es_iniciativa_ligera && form.id_proveedor ? parseInt(form.id_proveedor, 10) : null,
+      id_proveedor: form.id_proveedor ? parseInt(form.id_proveedor, 10) : null,
       id_sede: form.id_sede ? parseInt(form.id_sede, 10) : null,
       id_sede_distribuir: form.id_sede_distribuir ? parseInt(form.id_sede_distribuir, 10) : null,
       id_sponsor: form.id_sponsor ? parseInt(form.id_sponsor, 10) : null,

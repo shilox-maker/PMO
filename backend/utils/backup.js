@@ -1,7 +1,7 @@
 const { sequelize } = require('../config/db.config');
 const fs = require('fs');
 const path = require('path');
-const { copySqliteDb, rotateBackups } = require('./backup-helpers');
+const { copySqliteDb, rotateBackups, assertRestorableNames } = require('./backup-helpers');
 const { uploadToBlob } = require('./azureBlob');
 
 const BACKUP_DIR = path.join(__dirname, '../../backups');
@@ -92,6 +92,9 @@ async function restoreData(backupFile) {
   const dialect = process.env.DB_DIALECT || 'sqlite';
   const schema = process.env.DB_SCHEMA || backup.schema || 'pmo';
   const tableNames = Object.keys(backup.tables);
+
+  // IDEA-92: rechazar tablas/columnas no seguras antes de ejecutar SQL crudo
+  assertRestorableNames(backup.tables, await getTableNames());
 
   console.log(`  Restaurando backup del ${backup.timestamp} (${tableNames.length} tablas)`);
 

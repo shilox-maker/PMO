@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Edit2, Trash2 } from 'lucide-react';
 import SearchableContactSelect from '../../../components/SearchableContactSelect';
 import { useAuth } from '../../../context/AuthContext';
+import RaciLegend from '../../../components/RaciLegend';
+import { RACI_COLORS } from '../../../utils/raciColors';
 
 export default function ProjectRaciTable({
   sortedInvolvedContacts,
@@ -61,14 +63,8 @@ export default function ProjectRaciTable({
                     <div style={{ display: 'flex', gap: 6 }}>
                       {['R', 'A', 'C', 'I'].map(char => {
                         const active = ku.Proyecto_Contactos?.raci.includes(char);
-                        let bg = 'var(--md-sys-color-surface-container-high)';
-                        let color = 'var(--md-sys-color-outline)';
-                        if (active) {
-                          if (char === 'R') { bg = 'rgba(255, 59, 48, 0.15)'; color = '#ff3b30'; }
-                          else if (char === 'A') { bg = 'rgba(0, 122, 255, 0.15)'; color = '#007aff'; }
-                          else if (char === 'C') { bg = 'rgba(52, 199, 89, 0.15)'; color = '#34c759'; }
-                          else if (char === 'I') { bg = 'rgba(255, 204, 0, 0.25)'; color = '#ffcc00'; }
-                        }
+                        const bg = active ? RACI_COLORS[char].bg : 'var(--md-sys-color-surface-container-high)';
+                        const color = active ? RACI_COLORS[char].color : 'var(--md-sys-color-outline)';
                         return (
                           <span 
                             key={char} 
@@ -84,7 +80,7 @@ export default function ProjectRaciTable({
                               backgroundColor: bg,
                               color: color
                             }}
-                            title={char === 'R' ? 'Responsible' : char === 'A' ? 'Accountable' : char === 'C' ? 'Consulted' : 'Informed'}
+                            title={t(`raciLegend.${char}`)}
                           >
                             {char}
                           </span>
@@ -110,6 +106,7 @@ export default function ProjectRaciTable({
           </table>
         </div>
       )}
+      <RaciLegend style={{ marginTop: 12 }} />
     </div>
   );
 }

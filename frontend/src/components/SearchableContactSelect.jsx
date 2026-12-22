@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Search, ChevronDown, Check, X } from 'lucide-react';
+import { normalizeText } from '../utils/normalizeText';
 
 export default function SearchableContactSelect({ 
   contacts = [], 
@@ -35,10 +36,10 @@ export default function SearchableContactSelect({
   // Group and sort key users: Dacsa first, others alphabetical. In-group alphabetical by name
   const groupedKeyUsers = useMemo(() => {
     // 1. Filter by search query
-    const query = search.toLowerCase().trim();
+    const query = normalizeText(search).trim();
     const filtered = contacts.filter(ku => {
-      const fullName = `${ku.nombre} ${ku.apellidos}`.toLowerCase();
-      const company = (ku.Proveedore?.nombre_razon_social || ku.Proveedor?.nombre_razon_social || '').toLowerCase();
+      const fullName = normalizeText(`${ku.nombre} ${ku.apellidos}`);
+      const company = normalizeText(ku.Proveedore?.nombre_razon_social || ku.Proveedor?.nombre_razon_social);
       return fullName.includes(query) || company.includes(query);
     });
 

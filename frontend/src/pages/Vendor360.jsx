@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { 
   ShieldAlert, BookOpen, Layers, ArrowLeft, RefreshCw,
-  ArrowUp, ArrowDown, ArrowUpDown
+  ArrowUp, ArrowDown, ArrowUpDown, ExternalLink
 } from 'lucide-react';
 import { getSortedData } from '../utils/sorting';
 import AddVendorContactModal from '../components/modals/AddVendorContactModal';
@@ -201,9 +201,19 @@ export default function Vendor360({ vendorId, onBack, onViewProject }) {
                         </td>
                         <td>{p.calculations?.budget_actualizado.toLocaleString()} €</td>
                         <td>
-                          <button className="m3-btn m3-btn-outline" onClick={() => onViewProject(p.id_proyecto)} style={{ padding: '6px 12px', fontSize: '0.8rem' }}>
-                            {t('projectsTable.viewFicha')}
-                          </button>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <button className="m3-btn m3-btn-outline" onClick={() => onViewProject(p.id_proyecto)} style={{ padding: '6px 12px', fontSize: '0.8rem' }}>
+                              {t('projectsTable.viewFicha')}
+                            </button>
+                            <button
+                              className="m3-btn m3-btn-outline"
+                              onClick={() => window.open('/proyecto/' + p.id_proyecto, '_blank')}
+                              style={{ padding: '6px', fontSize: '0.8rem' }}
+                              title={t('projectsTable.openNewWindow')}
+                            >
+                              <ExternalLink size={14} />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}

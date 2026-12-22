@@ -328,10 +328,10 @@ export default function ProjectDetail({ projectId, onBack, onViewVendor }) {
         if (!res.ok) throw new Error(d.error || 'Error al publicar comentario');
         return d;
       })
-      .then(() => {
+      .then((created) => {
+        setComments(prev => [created, ...prev]);
         setNewCommentText('');
         setNewCommentImportant(false);
-        fetchComments();
       })
       .catch(err => alert(err.message));
   };
@@ -350,9 +350,9 @@ export default function ProjectDetail({ projectId, onBack, onViewVendor }) {
         if (!res.ok) throw new Error(d.error || 'Error al actualizar comentario');
         return d;
       })
-      .then(() => {
+      .then((updated) => {
+        setComments(prev => prev.map(c => c.id_comentario === commentId ? updated : c));
         setEditingCommentId(null);
-        fetchComments();
       })
       .catch(err => alert(err.message));
   };
@@ -363,7 +363,7 @@ export default function ProjectDetail({ projectId, onBack, onViewVendor }) {
         method: 'DELETE',
         headers: getAuthHeaders()
       })
-        .then(() => fetchComments());
+        .then(() => setComments(prev => prev.filter(c => c.id_comentario !== commentId)));
     }
   };
 
@@ -382,10 +382,10 @@ export default function ProjectDetail({ projectId, onBack, onViewVendor }) {
         if (!res.ok) throw new Error(d.error || 'Error al publicar nota de dirección');
         return d;
       })
-      .then(() => {
+      .then((created) => {
+        setDirectionComments(prev => [created, ...prev]);
         setNewDirCommentText('');
         setNewDirCommentImportant(false);
-        fetchDirectionComments();
       })
       .catch(err => alert(err.message));
   };
@@ -404,9 +404,9 @@ export default function ProjectDetail({ projectId, onBack, onViewVendor }) {
         if (!res.ok) throw new Error(d.error || 'Error al actualizar nota de dirección');
         return d;
       })
-      .then(() => {
+      .then((updated) => {
+        setDirectionComments(prev => prev.map(c => c.id_comentario === commentId ? updated : c));
         setEditingDirCommentId(null);
-        fetchDirectionComments();
       })
       .catch(err => alert(err.message));
   };
@@ -421,7 +421,7 @@ export default function ProjectDetail({ projectId, onBack, onViewVendor }) {
         if (!res.ok) throw new Error(d.error || 'Error al eliminar nota de dirección');
         return d;
       })
-      .then(() => fetchDirectionComments())
+      .then(() => setDirectionComments(prev => prev.filter(c => c.id_comentario !== commentId)))
       .catch(err => alert(err.message));
   };
 

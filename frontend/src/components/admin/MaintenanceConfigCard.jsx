@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ShieldAlert, ShieldCheck, Save, RefreshCw, AlertTriangle, Power, Users, AlertCircle } from 'lucide-react';
 import ActiveSessionsTable from './ActiveSessionsTable';
@@ -63,6 +63,8 @@ export default function MaintenanceConfigCard({ getAuthHeaders, onStatusChange }
       setSaving(false);
     }
   };
+
+  const handleSessionsUpdate = useCallback((data) => setSessionsData(data), []);
 
   const activeNonAdminSessions = sessionsData.sessions.filter(
     s => s.perfil !== 'ADMINISTRADOR' && (s.estado === 'active' || s.estado === 'idle')
@@ -318,7 +320,7 @@ export default function MaintenanceConfigCard({ getAuthHeaders, onStatusChange }
       {/* Connected Users / Active Sessions Live Monitor */}
       <ActiveSessionsTable
         getAuthHeaders={getAuthHeaders}
-        onSessionsUpdate={(data) => setSessionsData(data)}
+        onSessionsUpdate={handleSessionsUpdate}
       />
     </div>
   );

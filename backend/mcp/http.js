@@ -2,6 +2,12 @@ const { SSEServerTransport } = require('@modelcontextprotocol/sdk/server/sse.js'
 const { createMcpServer } = require('./serverFactory');
 
 const activeTransports = new Map();
+const DEFAULT_MCP_KEY = 'pmo_mcp_secret_key_2026_change_in_prod';
+const UNAUTHORIZED_MSG = 'Acceso no autorizado al servidor MCP de PMO Control Tower. API Key no válida o ausente.';
+
+function isProdOrPre() {
+  return process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'pre';
+}
 
 function getMcpScopedKeys() {
   const scopedKeysEnv = process.env.MCP_SCOPED_KEYS;
@@ -15,6 +21,21 @@ function getMcpScopedKeys() {
       if (k && v) map[k] = Number(v);
     });
     return map;
+  }
+}
+
+function hasMcpKeysConfigured() {
+  return Boolean(process.env.MCP_API_KEY) || Object.keys(getMcpScopedKeys()).length > 0;
+}
+
+// Fail-fast en arranque (mismo patrón que config/jwt.js): PRE/PROD exigen clave MCP real.
+function assertMcpAuthConfig() {
+  if (isProdOrPre()) {
+    if (!hasMcpKeysConfigured() || process.env.MCP_API_KEY === DEFAULT_MCP_KEY) {
+      throw new Error('❌ ERROR CRÍTICO DE SEGURIDAD: MCP_API_KEY/MCP_SCOPED_KEYS no están configuradas o usan la clave por defecto en un entorno de producción/PRE. El servidor MCP quedaría abierto.');
+    }
+  } else if (!hasMcpKeysConfigured()) {
+    console.warn('⚠️  MCP: sin MCP_API_KEY ni MCP_SCOPED_KEYS. El servidor MCP está abierto (solo permitido en desarrollo/test).');
   }
 }
 
@@ -32,8 +53,11 @@ function verifyMcpApiKey(req, res, next) {
     providedKey = apiKeyQuery;
   }
 
-  // Bypass key requirement if no keys configured in env (development mode)
+  // Bypass key requirement if no keys configured in env (development/test only, never in PRE/PROD)
   if (!expectedGlobalKey && Object.keys(scopedKeys).length === 0) {
+    if (isProdOrPre()) {
+      return res.status(401).json({ error: UNAUTHORIZED_MSG });
+    }
     const explicitAmbitoId = req.headers['x-ambito-id'] || req.query.ambito_id;
     req.mcpScope = explicitAmbitoId 
       ? { isGlobal: false, id_ambito: Number(explicitAmbitoId) }
@@ -42,7 +66,7 @@ function verifyMcpApiKey(req, res, next) {
   }
 
   if (!providedKey) {
-    return res.status(401).json({ error: 'Acceso no autorizado al servidor MCP de PMO Control Tower. API Key no válida o ausente.' });
+    return res.status(401).json({ error: UNAUTHORIZED_MSG });
   }
 
   // Global key match
@@ -63,10 +87,12 @@ function verifyMcpApiKey(req, res, next) {
     return next();
   }
 
-  return res.status(401).json({ error: 'Acceso no autorizado al servidor MCP de PMO Control Tower. API Key no válida o ausente.' });
+  return res.status(401).json({ error: UNAUTHORIZED_MSG });
 }
 
 function registerMcpHttpRoutes(app) {
+  assertMcpAuthConfig();
+
   // 1. Endpoint SSE para abrir la conexión MCP persistente
   app.get('/mcp/sse', verifyMcpApiKey, async (req, res) => {
     const server = createMcpServer(req.mcpScope);
@@ -94,4 +120,4 @@ function registerMcpHttpRoutes(app) {
   });
 }
 
-module.exports = { registerMcpHttpRoutes, verifyMcpApiKey };
+module.exports = { registerMcpHttpRoutes, verifyMcpApiKey, assertMcpAuthConfig };

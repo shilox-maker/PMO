@@ -1,5 +1,47 @@
 # CHANGELOG
 
+## [4.5.0] - 2026-09-25
+### Added
+- **Visibilidad del Partner Tecnológico en Iniciativas Ligeras (FEATURE-86 / IDEA-86)**:
+  - El selector "Socio Tecnológico" deja de ocultarse al marcar "Iniciativa Ligera" en `CreateProjectModal.jsx`, y tanto la creación como la edición (`ProjectEditModal.jsx`) respetan el partner elegido por el usuario en lugar de forzarlo a `null`.
+  - El partner asignado ahora se muestra correctamente en la columna "Partner" de `ProjectsTable.jsx`, en la tabla legacy `ProjectTable.jsx` y en el bloque "Atributos de Gobernanza" de la Ficha de Proyecto, incluso para iniciativas ligeras.
+- **Botón "Abrir en nueva ventana/pestaña" en listados de proyectos (FEATURE-88 / IDEA-88)**:
+  - Nuevo icono de enlace externo junto a "Ver Ficha" en la tabla principal de Proyectos, la tabla legacy de Dashboard de Proyectos, el resumen de Dashboard de Portfolio, la Ficha 360° de Partner y las filas del Timeline/Gantt, abriendo la ficha del proyecto en una pestaña nueva sin interferir con la navegación SPA existente.
+- **Revisión de Riesgos en el Asistente de Tareas Pendientes (IDEA-85)**:
+  - El agregador de pendientes (`GET /assistant/pending`) incorpora una tercera fuente, `Riesgos` activos con revisión vencida o próxima según `fecha_proxima_revision`, mostrados en una nueva sección "Revisión de Riesgos" del Drawer de Asistente junto a Tareas y Planes de Comunicación.
+- **Contador de registros en la tabla de Proyectos (FEATURE-89 / IDEA-89)**:
+  - Etiqueta con el número total de proyectos actualmente cargados, visible sobre la tabla principal de Proyectos.
+- **Contexto de proyecto y PM en el modal de Comentario Rápido (FEATURE-90 / IDEA-90)**:
+  - El modal de comentario rápido desde la tabla de Proyectos muestra ahora el nombre del proyecto y el PM asignado, no solo el código, y se completó su internacionalización.
+
+### Security
+- **Validación de identificadores en la restauración de backups (IDEA-92)**:
+  - `restoreData` (`backend/utils/backup.js`) ahora rechaza cualquier backup cuyo nombre de tabla no exista en la base de datos o cuya columna contenga caracteres fuera de `[A-Za-z0-9_]`, antes de ejecutar SQL crudo. Cierra la posibilidad de inyección SQL vía `POST /admin/backups/upload` con un JSON manipulado. Nuevo helper `assertRestorableNames` en `backup-helpers.js` y suite `tests/backupRestore.test.js`.
+
+### Fixed
+- **Pérdida de posición de scroll en el listado de Proyectos al volver de la ficha de detalle (FEATURE-87 / IDEA-87)**:
+  - Al navegar del listado de Proyectos (o Dashboards/Timeline/Vendor 360°) a la ficha de un proyecto y pulsar "Volver", la lista recuperaba el foco desde cero y perdía la posición de scroll donde el usuario se había quedado. Se añadió memoria de scroll por ruta en `App.jsx`, restaurada tras la recarga asíncrona del listado.
+- **Informe HTML por correo sin % de avance y con "NaN" en Estado (BUG-21)**:
+  - La vista previa HTML del informe de proyecto (`emailReportBuilder.js`) mostraba una caja de "Avance de Tiempo" siempre a 0 % y un campo de salud inexistente (`salud_proyecto`) que renderizaba `NaN`. Ahora muestra el Estado real del proyecto junto al semáforo RAG y el % de avance real (`avance_porcentaje`), igual que el informe imprimible.
+- **Validación de email duplicado en contactos de proveedor (BUG-19)**:
+  - Crear o editar un contacto de empresa con un correo ya registrado para el mismo proveedor quedaba sin validar, permitiendo duplicados. Ahora se rechaza con HTTP 400 tanto en creación como en edición (`vendorController.js`), con aviso claro en el formulario.
+- **Corrección de Gasto Comprometido vs. Gasto Real en Finanzas de Proyecto (BUG-17)**:
+  - La tarjeta "Gasto Real (Facturas Recibidas)" de la pestaña Finanzas quedaba permanentemente en 0,00 € por leer una propiedad inexistente en backend, y "Facturado / Comprometido" no incluía las facturas `PENDIENTE_DE_RECIBIR`. Se normalizaron los cálculos de `automations.js` con propiedades canónicas (`gasto_comprometido`, `gasto_real`, `total_pendiente`, `presupuesto_disponible`) reutilizadas también en los generadores de informes.
+- **Error "fetchMetadata is not defined" al guardar Tags en la ficha de proyecto (BUG-16)**:
+  - Guardar cambios que incluían Tags en `ProjectDetail.jsx` lanzaba una excepción por una función inexistente, mostrando un `alert` bloqueante aunque el guardado ya se hubiera completado en backend. Corregido para usar `refreshMetadata` del contexto de metadatos.
+- **Extracción de IP, deduplicación y localización de Sesiones Activas**:
+  - El monitor de Sesiones Activas (Panel de Mantenimiento) dejaba de reconocer la IP real cuando el cliente incluía el puerto TCP efímero (`ip:puerto`), generaba sesiones duplicadas para un mismo dispositivo/usuario y no formateaba la ubicación de forma legible. Se depuró la extracción de IP (incluyendo prefijos IPv4-mapped IPv6), se deduplican sesiones por usuario/IP/dispositivo y se excluyen rutas de polling interno (`heartbeat`, `active-sessions`, `maintenance`, `health`) del último acceso mostrado.
+- **Error 500 al abrir el Changelog en entornos desplegados (Azure)**:
+  - `GET /api/changelog` (`taxonomy.controller.js`) leía `CHANGELOG.md` con una ruta relativa a la raíz del monorepo (3 niveles por encima del controlador), válida en desarrollo local pero inexistente en Azure, donde el paquete desplegado usa `/backend` como raíz del sitio. Se añadió una ruta candidata adicional (raíz del backend desplegado) con *fallback* a la ruta de desarrollo, y `scripts/build-azure-zip.ps1` ahora copia `CHANGELOG.md` dentro del paquete de despliegue.
+- **Índice lateral vacío en el Manual de Usuario y Formación (BUG-22)**:
+  - `UserManualModal.jsx` partía el markdown por `'\n'` para detectar encabezados (`##`/`###`) y construir el índice, pero el fichero fuente usa saltos de línea CRLF, dejando un `\r` final en cada línea que la regex de detección no podía matchear. El índice lateral quedaba siempre vacío pese a que el contenido se renderizaba con normalidad. Se normalizan ahora ambos estilos de salto de línea antes de analizar los encabezados.
+- **Bucle infinito de peticiones en el monitor de Sesiones Activas y error de conexión con BD al guardar Mantenimiento (BUG-23)**:
+  - `MaintenanceConfigCard.jsx` pasaba al monitor de Sesiones Activas una función *callback* recreada en cada render, provocando que el componente volviera a pedir `/admin/active-sessions` en bucle sin fin. Esto agotaba el pool de conexiones a base de datos (`max: 20`), haciendo que otras peticiones — como guardar o activar el Modo Mantenimiento — fallaran por timeout con un error que aparentaba ser de conexión con la base de datos. Se memoiza ahora el callback para romper el bucle.
+
+### Changed / Improved
+- **Alineación visual de columnas en tablas de Proyectos y Finanzas**:
+  - Las columnas de Estado y Tipo en las tablas de proyectos y finanzas quedan centradas para mayor coherencia visual con el resto de columnas.
+
 ## [4.4.0] - 2026-09-16
 ### Added
 - **Monitor de Usuarios Conectados y Sesiones Activas en Modo Mantenimiento (`ActiveSessionsTable`)**:

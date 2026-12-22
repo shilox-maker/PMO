@@ -81,11 +81,12 @@ const getProjects = asyncHandler(async (req, res) => {
     Tareas.findAll({ where: { id_proyecto: { [Op.in]: projectIds } }, attributes: ['id_proyecto', 'updatedAt'], order: [['updatedAt', 'DESC']], raw: true })
   ]);
 
-  const nextMilestoneMap = new Map(), lastCommentMap = new Map(), lastCommentDateMap = new Map(), lastTaskDateMap = new Map();
+  const nextMilestoneMap = new Map(), lastCommentMap = new Map(), lastCommentHtmlMap = new Map(), lastCommentDateMap = new Map(), lastTaskDateMap = new Map();
   allMilestones.forEach(t => { if (!nextMilestoneMap.has(t.id_proyecto)) nextMilestoneMap.set(t.id_proyecto, t); });
   allComments.forEach(c => {
     if (c.es_importante && !lastCommentMap.has(c.id_proyecto)) {
       lastCommentMap.set(c.id_proyecto, c.texto_comentario ? c.texto_comentario.replace(/<[^>]+>/g, '') : '');
+      lastCommentHtmlMap.set(c.id_proyecto, c.texto_comentario || '');
     }
     if (!lastCommentDateMap.has(c.id_proyecto)) {
       lastCommentDateMap.set(c.id_proyecto, c.fecha_registro || c.updatedAt);
@@ -99,6 +100,7 @@ const getProjects = asyncHandler(async (req, res) => {
     const calc = calcMap.get(id) || {};
     const nextMilestone = nextMilestoneMap.get(id) || null;
     const ultimo_comentario = lastCommentMap.get(id) || '';
+    const ultimo_comentario_html = lastCommentHtmlMap.get(id) || '';
 
     const projectDate = project.updatedAt || project.createdAt;
     const lastCommentDate = lastCommentDateMap.get(id);
@@ -110,7 +112,7 @@ const getProjects = asyncHandler(async (req, res) => {
     const dias_sin_actualizar = Math.max(0, Math.floor((now - maxTime) / (1000 * 60 * 60 * 24)));
 
     return {
-      ...project.toJSON(), calculations: calc, nextMilestone, ultimo_comentario, fecha_ultima_actividad,
+      ...project.toJSON(), calculations: calc, nextMilestone, ultimo_comentario, ultimo_comentario_html, fecha_ultima_actividad,
       dias_sin_actualizar, es_desactualizado: dias_sin_actualizar > 14,
       nivel_frescura: dias_sin_actualizar <= 7 ? 'FRESCO' : (dias_sin_actualizar <= 14 ? 'MODERADO' : 'DESACTUALIZADO')
     };

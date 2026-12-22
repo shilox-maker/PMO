@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1F6B40"/>
+      <stop offset="1" stop-color="#0D1410"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" stroke="#6DD4A0" stroke-opacity="0.25" stroke-width="1.5"/>
+  <!-- Señal / radar -->
+  <path d="M19 12a16 16 0 0 1 26 0" stroke="#FFB800" stroke-opacity="0.55" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M24 16a10 10 0 0 1 16 0" stroke="#FFB800" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="32" cy="20" r="3.5" fill="#FFB800"/>
+  <!-- Torre de control -->
+  <rect x="22" y="26" width="20" height="8" rx="2" fill="#6DD4A0"/>
+  <rect x="25" y="28.5" width="14" height="3" rx="1" fill="#0D1410" fill-opacity="0.55"/>
+  <path d="M27 34h10l3 18H24z" fill="#6DD4A0" fill-opacity="0.85"/>
+  <rect x="18" y="52" width="28" height="3" rx="1.5" fill="#6DD4A0"/>
+</svg>

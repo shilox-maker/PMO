@@ -3,105 +3,63 @@
 ## 🎈 0. Ideas Felices
 *(Sin ideas felices pendientes)*
 ## 💡 1. Bandeja de Entrada (Ideas en bruto)
-- [ ] **BUG-14**: Modifico el alcance y no lo guarda
-
-
+- **IDEA-94**: Revocación de sesiones JWT. El token (24h, `localStorage`) sigue siendo válido tras logout o tras que un admin cierre la sesión desde el monitor (solo se borran filas de `ActiveSessions`). Propuesta: columna `token_version` en `Usuarios` incluida en el JWT y comprobada en `verifyToken`; logout/cierre forzado la incrementan — detectado en revisión de seguridad (01/10/2026).
+- **IDEA-95**: Actualizar dependencias vulnerables (`npm audit fix` sin `--force` en backend y frontend). Backend: `sanitize-html` (bypass de `allowedTags`, es la defensa XSS), `body-parser` (DoS), `fast-uri`, `brace-expansion`. Frontend: `dompurify` 3.4.x (DOM XSS), `react-router` (open redirect), `quill` (XSS). Verificar suite de tests y build tras actualizar — detectado en revisión de seguridad (01/10/2026).
+- **IDEA-96**: Reducir fugas de información: `errorHandler.js` devuelve `details` (mensaje SQL/driver) cuando `NODE_ENV !== 'production'` (PRE expone internals) y `message` de errores 500 genéricos; `validation.js:5` hace `console.log` del body completo de cada petición validada. Propuesta: condicionar `details` a `isProdOrPre`, mensaje genérico para 500 y eliminar el log del body — detectado en revisión de seguridad (01/10/2026).
 ## 🔍 2. En Análisis / Especificación
-*(Sin especificaciones en análisis)*
+- **IDEA-93**: Extender el aislamiento por ámbito a nivel de objeto (IDOR) — en análisis el 02/10/2026.
+  - **Idea original:** `scopeMiddleware` solo se aplica en listados y en create/update/delete de proyecto; `GET /projects/:id`, los controladores de `controllers/item/`, participantes RACI, `apply-state-tasks`, planes de comunicación, encuestas y vendors/contacts acceden por ID sin comprobar ámbito. Propuesta: helper `assertProjectScope` reutilizando `getUserScopeInfo` — detectado en revisión de seguridad (01/10/2026).
+  - **Análisis técnico:**
+    - `scopeMiddleware` es global (`server.js:96`) y ya deja en cada petición `req.currentUser` (con `Ambitos` cargados) y `req.userAmbitoIds` (`'ALL'` para ADMINISTRADOR/DIRECTOR_GENERAL o array de ids; fallback `[1]`). El helper no necesita consultas extra: basta leer esos campos y hacer un único `Proyectos.findByPk(id, { attributes: ['id_ambito'] })`.
+    - Criterio de acceso: el mismo que ya aplica `updateProject`/`deleteProject` — el usuario accede si es global o si `id_ambito` del proyecto está en **cualquiera** de sus ámbitos (no solo el activo de la cabecera). Así no se rompe la navegación desde buscador/dashboard a proyectos de otro ámbito propio. Proyectos sin `id_ambito` (legacy) se permiten, igual que hoy en `updateProject`.
+    - Confirmado sin comprobación de ámbito (acceden por PK directamente):
+      - `projectRead.controller.js:getProjectDetail` (GET `/projects/:id_proyecto`).
+      - `projectActions.controller.js`: `addParticipant`, `removeParticipant`, `applyStateTasks` (id en params).
+      - `projectCommunication.controller.js`: 6 handlers (planes y logs; `id_proyecto` en params, y en update/delete de plan hay que resolverlo desde `plan.id_proyecto`).
+      - `projectSurvey.controller.js`: 4 handlers (igual: params en list/create, registro hijo en update/delete).
+      - `comment.controller.js` y `directionComment.controller.js`: list/create por params o body, update/delete desde `comment.id_proyecto`. Los de dirección ya filtran por perfil, pero no por ámbito.
+      - `riskIssue.controller.js`, `taskLesson.controller.js`, `financial.controller.js`: create recibe `id_proyecto` en body; update/delete resuelven desde el registro (`rsg`, `inc`, `task`, `lesson`, `fac`, `cr`). En `updateScopeChange`/`updateInvoice`/`updateTask` si el body trae un `id_proyecto` nuevo hay que validar **ambos** (origen y destino) para impedir mover un hijo a un proyecto ajeno.
+      - `createBatchInvoices`: validar cada `id_proyecto` del lote (rechazar todo el lote con 403 si alguno falla).
+    - **Vendors/contacts se excluyen:** `Proveedores`/`Contactos_Proveedor` son catálogo global sin `id_ambito`; no hay criterio de ámbito aplicable. `getVendorDetail` ya filtra los proyectos incluidos por `req.currentAmbitoId` (`vendorController.js:29`). Se deja como está.
+    - **Fuera de alcance (ideas aparte si se desea):** `GET /lessons` lista lecciones de todos los ámbitos sin filtro (es un listado, no IDOR); herramientas MCP (`mcp/tools/projects.js`, `projectSummary.js`) usan autenticación por API key con su propio modelo de ámbitos.
+    - Respuesta ante fallo: **403** si el proyecto existe pero el ámbito es ajeno (coherente con `updateProject`); **404** si el proyecto no existe. Sin cambios en los contratos de respuesta de ningún endpoint.
+  - **Propuesta de implementación (KISS):**
+    - Nuevo `backend/middlewares/projectScope.helper.js` (~35 líneas) exportando `assertProjectScope(req, res, id_proyecto)` → devuelve `true` si puede continuar; si no, responde 403/404 y devuelve `false`. Patrón idéntico a `validateCapexFields` (`if (!(await assertProjectScope(req, res, id))) return;`).
+    - Mover `getUserScopeInfo` de `projectWrite.controller.js` al nuevo helper y reexportarlo (projectWrite baja de 302 a ~290 líneas; hoy ya excede el límite de 200).
+    - Insertar la llamada al inicio de los ~30 handlers listados, justo después del `findByPk` del registro hijo cuando aplique. Estimación: +2 líneas por handler; ningún fichero supera los 200 líneas salvo `projectWrite` (ya excedido, se reduce) y `vendorController` (no se toca).
+    - Nuevo `backend/tests/projectScopeIdor.test.js`: PM con ámbito 1, proyecto en ámbito 2; verificar 403 en GET detail, PUT comment/task/risk, DELETE invoice, POST participants, POST surveys, y 200 en los mismos sobre proyecto de ámbito 1; admin con 'ALL' accede a ambos.
+  - **Archivos afectados:** nuevo `backend/middlewares/projectScope.helper.js`; `controllers/project/{projectRead,projectWrite,projectActions,projectCommunication,projectSurvey}.controller.js`; `controllers/item/{comment,directionComment,riskIssue,taskLesson,financial}.controller.js`; nuevo `backend/tests/projectScopeIdor.test.js`.
+  - **Impacto estimado:** medio-alto en superficie (10 ficheros, ~30 handlers) pero bajo en riesgo funcional: solo añade comprobaciones; sin cambios de BD, frontend ni contratos. Riesgo a vigilar: usuarios sin ámbitos asignados caen al fallback `[1]`, igual que hoy en listados.
+  - **Dudas a resolver antes del OK:**
+    1. Criterio de acceso — **pendiente de confirmar**. Opción A (recomendada, como `updateProject`): el usuario accede si el ámbito del proyecto es cualquiera de los que tiene asignados, aunque no sea el activo en la cabecera `x-ambito-id`. Opción B: solo el ámbito activo; más estricta pero rompe buscador global, enlaces directos y dashboard, e incoherente con editar/borrar.
+    2. Vendors/contacts: **fuera** (confirmado 02/10/2026).
+    3. Filtrar `GET /lessons` por ámbito: **fuera por ahora** (confirmado 02/10/2026).
 
 ## 📋 3. Listas para Codificar (Tú les has dado el OK)
 *(Sin especificaciones listas para codificar)*
 
 ## 📦 4. Implementadas
-- [x] **BUG-20**: Error "Se requiere una lista no vacía de facturas" al confirmar la generación de cobros/facturas recurrentes
-  - **Análisis Técnico:**
-    1. **Diagnóstico del problema:** Al confirmar la creación en lote de cuotas recurrentes desde la ventana modal de previsualización ([InvoiceModal.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/components/modals/InvoiceModal.jsx)), el frontend realizaba un `POST /api/invoices/batch` enviando el listado bajo la propiedad `{ items: itemsToCreate }`. Mientras que el middleware de validación Joi (`invoiceBatchCreateSchema`) validaba `items`, el controlador de backend ([financial.controller.js](file:///c:/PruebasIA/Proyectos/PMO-1/backend/controllers/item/financial.controller.js)) intentaba desestructurar exclusivamente `const { facturas } = req.body;`. Al ser `facturas` igual a `undefined`, el backend rechazaba la petición con HTTP 400 (`"Se requiere una lista no vacía de facturas."`) impidiendo el guardado en bloque.
-    2. **Solución Implementada:**
-       - **Backend (`financial.controller.js`):** Se adaptó `createBatchInvoices` para aceptar indistintamente `req.body.items || req.body.facturas`, garantizando total interoperabilidad con el frontend.
-       - **Validación Joi (`invoice.validation.js`):** Se flexibilizó `invoiceBatchCreateSchema` permitiendo tanto `items` como `facturas` mediante validación disyuntiva `.or('items', 'facturas')`.
-       - **Tests Unitarios e Integración:**
-         - En `validation.test.js`: Pruebas de validación de esquema tanto con `items` como con `facturas` y rechazo de payloads vacíos.
-         - En `api.test.js`: Nueva suite de integración `Invoices and Recurring Batch Endpoints` verificando la creación de lotes recurrentes con `items` y `facturas`, auto-generación correlativa de IDs `FAC-YYYY-XXX` y persistencia en base de datos.
-    3. **Tests y Verificación:**
-       - Suite completa de backend (16 suites, 154 tests) superada al 100%.
-       - Build de producción de frontend completado sin errores.
-  - **Archivos Modificados:** `backend/controllers/item/financial.controller.js`, `backend/middlewares/validations/invoice.validation.js`, `backend/tests/validation.test.js`, `backend/tests/api.test.js`, `backend/docs/roadmap.md`.
-- [x] **FEATURE-84**: Tabla de Contactos de Partner con Buscador Multi-campo y Botón de Nuevo en Ficha 360°
-  - **Análisis Técnico:**
-    1. **Diagnóstico y Motivación:** En la Ficha 360° de Partner ([Vendor360.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/pages/Vendor360.jsx)), la sección de contactos se renderizaba como tarjetas apiladas verticalmente en la columna lateral derecha. En proveedores con varios contactos registrados, la lista alargaba excesivamente la página y descompensaba el layout visual.
-    2. **Solución Implementada:**
-       - **Componente de Tabla (`VendorContactsTable.jsx`):** Se transformó la sección de contactos en una tabla interactiva con estilo glassmorphism M3 (`m3-table-wrapper` / `m3-table`), con cabeceras ordenables para `Nombre`, `Puesto / Cargo`, `Teléfono` y `Email`, y columna de `Acciones` (Editar y Eliminar con confirmación previa).
-       - **Buscador Multi-campo en Tiempo Real:** Barra de búsqueda integrada en la cabecera que filtra instantáneamente por coincidencia sobre cualquiera de los 4 campos (`nombre + apellidos`, `puesto`, `telefono`, `email`) con botón de limpieza rápida (`✕`) y estado para búsquedas sin resultados.
-       - **Botón "Nuevo Contacto":** Botón de acción rápida con icono `Plus` en la cabecera de la tabla para dar de alta contactos de forma inmediata mediante `AddVendorContactModal` (restringido a usuarios con permisos de escritura `canWrite`).
-       - **Reorganización del Layout 360°:** `VendorContactsTable` pasa a la columna principal izquierda junto a Proyectos Administrados, Incidencias y Lecciones Aprendidas. La columna lateral derecha se independiza en `VendorGeneralInfoCard.jsx` e incorpora una tarjeta con métricas de resumen (total proyectos, contactos, incidencias y lecciones).
-       - **Internacionalización (i18n):** Sincronización de traducciones en `es.json`, `en.json` y `pt.json`.
-    3. **Tests y Verificación:**
-       - Compilación de frontend (`npm run build`) completada con éxito.
-       - Suite completa de backend (15 suites, 143 tests) ejecutada y superada al 100%.
-  - **Archivos Modificados:** `frontend/src/components/vendor/VendorContactsTable.jsx`, `frontend/src/components/vendor/VendorGeneralInfoCard.jsx`, `frontend/src/pages/Vendor360.jsx`, `frontend/src/locales/es.json`, `frontend/src/locales/en.json`, `frontend/src/locales/pt.json`, `backend/docs/roadmap.md`.
 
-- [x] **BUG-17**: Corrección de Gasto Comprometido vs Gasto Real en Facturas de Proyecto
-  - **Análisis Técnico:**
-    1. **Diagnóstico del problema:** En la pestaña de Finanzas de la ficha de proyecto ([ProjectFinanzasTab.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/pages/project-detail/tabs/ProjectFinanzasTab.jsx)), la tarjeta **"Facturado / Comprometido"** renderizaba `calc.total_facturado` (que únicamente sumaba las facturas con estado `RECIBIDA`), por lo que al registrar facturas en estado `PENDIENTE_DE_RECIBIR` (como hitos de gasto previstos de 20.000 €), el importe no se incrementaba. Asimismo, la tarjeta **"Gasto Real (Facturas Recibidas)"** renderizaba `calc.total_pagado` (propiedad inexistente en backend `automations.js`), quedando permanentemente a `0,00 €`.
-    2. **Solución Implementada:**
-       - **Backend (`automations.js`):** Se enriquecieron `getProjectCalculations` y `getProjectsCalculationsBatch` para retornar formalmente las propiedades canónicas y sus alias:
-         - `gasto_comprometido` / `consumo_real` / `total_comprometido` / `gasto_total_facturas`: Suma de **todas las facturas registradas** (`RECIBIDA` + `PENDIENTE_DE_RECIBIR`).
-         - `gasto_real` / `total_facturado` / `total_recibido` / `total_pagado`: Suma de las **facturas recibidas** (`RECIBIDA`).
-         - `total_pendiente`: Suma de facturas pendientes de recibir (`PENDIENTE_DE_RECIBIR`).
-         - `presupuesto_disponible`: `budget_actualizado - consumo_real`.
-         - `gastoEjecutadoPorcentaje`: Porcentaje de consumo sobre budget actualizado.
-       - **Frontend (`ProjectFinanzasTab.jsx`):** Se actualizó el mapeo de las tarjetas KPI:
-         - Tarjeta 3: Mapeada a `calc.consumo_real ?? calc.gasto_comprometido ?? 0` con etiqueta localizada `"Gasto Comprometido"`.
-         - Tarjeta 4: Mapeada a `calc.total_facturado ?? calc.gasto_real ?? 0` con etiqueta localizada `"Gasto Real (Facturas Recibidas)"`.
-       - **Internacionalización (`es.json`, `en.json`, `pt.json`):** Sincronización de traducciones en `financeTab.invoicedCommitted` y `financeTab.realSpent`.
-       - **Plantillas de Reportes (`reportHtmlSections.js`, `dashboardReportHtmlComponents.js`, `dashboardReportGenerator.js`, `emailReportBuilder.js`):** Blindaje defensivo con fallbacks automáticos (`calc.gasto_comprometido || calc.consumo_real || 0`).
-    3. **Tests y Verificación:**
-       - Suite `backend/tests/financial.test.js` ampliada con aserciones exhaustivas tanto para cálculo individual como por lotes.
-       - Suite completa de 15 test suites y 143 tests en backend superada al 100%.
-       - Build de producción de frontend completado sin errores.
-  - **Archivos Modificados:** `backend/models/automations.js`, `backend/tests/financial.test.js`, `frontend/src/pages/project-detail/tabs/ProjectFinanzasTab.jsx`, `frontend/src/locales/es.json`, `frontend/src/locales/en.json`, `frontend/src/locales/pt.json`, `frontend/src/utils/reportHtmlSections.js`, `frontend/src/utils/dashboardReportHtmlComponents.js`, `frontend/src/utils/dashboardReportGenerator.js`, `frontend/src/utils/emailReportBuilder.js`, `backend/docs/roadmap.md`.
-- [x] **BUG-19**: Comprobar duplicados al crear/editar contactos de empresa (validar email único por proveedor)
-  - **Análisis Técnico:**
-    1. **Diagnóstico del problema:** Al crear (`POST /api/contacts`) o editar (`PUT /api/contacts/:id_contacto`) contactos de proveedor, el sistema no validaba si el correo electrónico ya pertenecía a otro contacto registrado dentro de la misma empresa (`id_proveedor`), permitiendo crear contactos duplicados y provocando inconsistencias en la ficha del partner.
-    2. **Solución Implementada:**
-       - En [vendorController.js](file:///c:/PruebasIA/Proyectos/PMO-1/backend/controllers/vendorController.js):
-         - `createContact`: Se añadió validación de campos obligatorios y normalización del correo (`trim().toLowerCase()`). Se verifica con Sequelize contra `ContactosProveedor` que no exista ningún contacto registrado con el mismo `id_proveedor` y correo. Si ya existe, se deniega la petición con HTTP 400 y mensaje `"Ya existe un contacto con este correo electrónico para este proveedor."`.
-         - `updateContact`: Se valida que al modificar el email, no coincida con el correo de otro contacto existente en el mismo proveedor (`id_contacto != id_contacto_actual`), denegando la actualización con HTTP 400 en caso de duplicidad.
-       - En [AddVendorContactModal.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/components/modals/AddVendorContactModal.jsx): El modal captura automáticamente el error devuelto por la API y lo muestra al usuario de forma clara sin cerrar el formulario.
-    3. **Tests y Verificación:**
-       - Suite `backend/tests/api.test.js` ampliada con 3 nuevos casos de prueba validando: (a) rechazo con HTTP 400 por duplicidad de email insensible a mayúsculas/espacios para el mismo proveedor, (b) aceptación de contacto con el mismo email en un proveedor distinto, y (c) rechazo de actualización a un email duplicado pero aceptación al mantener el email propio.
-       - Suite completa de 15 test suites y 143 tests en backend ejecutada y superada con éxito (100%).
-       - Build de producción de frontend completado sin errores.
-  - **Archivos Modificados:** `backend/controllers/vendorController.js`, `backend/tests/api.test.js`, `backend/docs/roadmap.md`.
-
-- [x] **FEATURE-83**: Segregación de Confidencialidad Departamental por Ámbito y Nuevo Perfil `DIRECTOR_GENERAL`
-  - **Análisis Técnico:**
-    1. **Seguridad Backend y Zero-Trust:** Se desacopló la variable `isAdminOrDirector` en dos conceptos diferenciados:
-       - `isGlobalScopeUser`: (`ADMINISTRADOR` y `DIRECTOR_GENERAL`), únicos autorizados a solicitar `X-Ambito-Id: ALL` (Vista Global) y a navegar o transferir proyectos por cualquier ámbito sin estar explícitamente asociados en `Usuario_Ambitos`.
-       - `DIRECTOR` (Departamental): Queda estrictamente restringido a los ámbitos autorizados configurados en su ficha (`Usuario_Ambitos`), devolviendo `403 Forbidden` si intenta acceder a la vista global o a proyectos de departamentos ajenos. Mantiene dentro de sus ámbitos plenas capacidades ejecutivas (Muro de notas de dirección, informes ejecutivos, dashboards).
-    2. **Base de Datos y Modelos:** Migración `22_add_director_general_perfil.js` para actualizar el constraint `CK_Usuarios_perfil` en MSSQL y sincronización en `models/index.js` y `autoSchema.js`.
-    3. **Frontend y Administración:** Sincronización en `AuthContext.jsx`, `UserMenuDropdown.jsx`, `AmbitoSelectionModal.jsx`, `UserFormAdmin.jsx` y `UsersAdmin.jsx` con soporte i18n trilingüe (ES, EN, PT) y nuevo badge púrpura (`badge-purple`).
-    4. **Tests:** Suite automatizada dedicada `backend/tests/directorGeneralScopeSecurity.test.js` con 13 tests de aislamiento y permisos ejecutivos pasando al 100%.
-  - **Archivos Afectados:** `backend/migrations/22_add_director_general_perfil.js`, `backend/models/index.js`, `backend/autoSchema.js`, `backend/middlewares/scopeMiddleware.js`, `backend/controllers/ambitosController.js`, `backend/controllers/admin/user.controller.js`, `backend/controllers/project/projectWrite.controller.js`, `backend/controllers/project/projectRead.controller.js`, `backend/controllers/item/directionComment.controller.js`, `backend/controllers/meta/dashboard.controller.js`, `backend/tests/directorGeneralScopeSecurity.test.js`, `frontend/src/context/AuthContext.jsx`, `frontend/src/components/UserMenuDropdown.jsx`, `frontend/src/components/modals/AmbitoSelectionModal.jsx`, `frontend/src/components/admin/UserFormAdmin.jsx`, `frontend/src/components/admin/UsersAdmin.jsx`, `frontend/src/App.jsx`, `frontend/src/pages/Projects.jsx`, `frontend/src/pages/ProjectDetail.jsx`, `frontend/src/pages/project-detail/ProjectDetailHeader.jsx`, `frontend/src/components/modals/ReportModal.jsx`, `frontend/src/components/modals/DashboardReportModal.jsx`, `frontend/src/components/modals/CommandPaletteModal.jsx`, `frontend/src/index.css`, `frontend/src/locales/es.json`, `frontend/src/locales/en.json`, `frontend/src/locales/pt.json`, `CHANGELOG.md`, `backend/docs/roadmap.md`.
-
-- [x] **BUG-16**: Al guardar un tag aparece un error "fetchMetadata" y luego parece que lo crea
-  - **Análisis Técnico:**
-    1. **Diagnóstico del problema:**
-       - En [ProjectDetail.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/pages/ProjectDetail.jsx#L206-L222), la función `handleUpdateProject` llama a `executeUpdateProject(fieldsToUpdate)` (petición `PUT /api/projects/:projectId`), la cual guarda correctamente los tags en backend y responde con HTTP 200 OK.
-       - En el bloque de resolución `.then()`, se llama a `fetchProjectData()` (que dispara en paralelo la petición `GET /api/projects/:projectId` para recargar el proyecto) y justo a continuación a `fetchMetadata()`.
-       - `fetchMetadata` no existe ni está definida en el ámbito de [ProjectDetail.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/pages/ProjectDetail.jsx) (el contexto [MetadataContext.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/context/MetadataContext.jsx) expone `refreshMetadata`, pero en `ProjectDetail.jsx` no se desestructuró de `useMetadata()`).
-       - Esto provocaba una excepción síncrona `ReferenceError: fetchMetadata is not defined` capturada por el `.catch(err => alert(err.message))`.
-       - El diálogo modal síncrono nativo `window.alert()` bloqueaba el hilo de ejecución de la interfaz hasta que el usuario pulsaba "Aceptar". Durante ese bloqueo, la respuesta de `GET /api/projects/:projectId` permanecía en cola hasta que el alert se cerraba, momento en el que el estado de React se actualizaba y el tag se mostraba añadido en pantalla.
-    2. **Solución Implementada:**
-       - En [ProjectDetail.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/pages/ProjectDetail.jsx#L52-L61): Se desestructuró `refreshMetadata` desde `useMetadata()`.
-       - En [ProjectDetail.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/pages/ProjectDetail.jsx#L216-L222): Se sustituyó `fetchMetadata()` por `if (refreshMetadata) refreshMetadata();`.
-    3. **Tests y Verificación:**
-       - Compilación de frontend validada (`npm run build`) sin errores.
-       - Suite completa de tests de backend ejecutada y superada con éxito (13 suites, 119 tests).
-  - **Archivos Modificados:** `frontend/src/pages/ProjectDetail.jsx`, `backend/docs/roadmap.md`.
 
 
 ## 🧪 5. En Testeo / Pruebas
+
+
+
+## 🚀 6. Pendiente de Subir (Listo para Git)
+- [ ] **IDEA-91** (Implementada 02/10/2026 · Test OK 02/10/2026): Endurecer la autenticación del servidor MCP (`/mcp/sse`, `/mcp/messages`) para que no quede abierto si `MCP_API_KEY`/`MCP_SCOPED_KEYS` no están configuradas — detectado en revisión de seguridad (01/10/2026).
+  - **Diagnóstico:** `verifyMcpApiKey` en `backend/mcp/http.js` tiene un bypass explícito: si no hay `MCP_API_KEY` ni `MCP_SCOPED_KEYS`, cualquier petición pasa con `mcpScope` global (o con el `id_ambito` que el cliente indique vía `x-ambito-id`/`ambito_id`). Las rutas MCP se registran en `server.js` **antes** de `verifyToken`, así que ese bypass es la única barrera: un despliegue PRE/PROD con la variable olvidada expone todas las tools MCP (listado de proyectos, detalle, resúmenes PMO) sin credencial. Además `.env.example` publica una clave por defecto (`pmo_mcp_secret_key_2026_change_in_prod`) que hoy se aceptaría tal cual en producción, y `MCP_SCOPED_KEYS` ni siquiera aparece documentada en `.env.example`.
+  - **Patrón de referencia:** `backend/config/jwt.js` calcula `isProdOrPre` (`NODE_ENV` = `production` | `pre`) y lanza `throw new Error(...)` en arranque si `JWT_SECRET` falta o es la de por defecto. Se replica ese fail-fast.
+  - **Propuesta técnica (KISS, sin nuevos módulos):**
+    1. `backend/mcp/http.js`: añadir `assertMcpAuthConfig()` invocado desde `registerMcpHttpRoutes(app)` (así el `require` del middleware en tests sigue sin efectos laterales). Si `isProdOrPre` y no hay ninguna clave configurada, o `MCP_API_KEY` es la de `.env.example`, lanza `Error` con mensaje `❌ ERROR CRÍTICO DE SEGURIDAD: ... MCP_API_KEY/MCP_SCOPED_KEYS ...`. En desarrollo/test sin claves, `console.warn` una sola vez indicando que el MCP está abierto.
+    2. Defensa en profundidad dentro de `verifyMcpApiKey`: el bypass "sin claves" solo se concede si `!isProdOrPre`; en PROD/PRE sin claves responde `401` aunque el guard de arranque fallase o se evitara. Sin cambios en el contrato de respuesta (`401` + mismo `error`) ni en la forma de `req.mcpScope`.
+    3. `backend/.env.example`: documentar `MCP_SCOPED_KEYS` (formato JSON `{"clave":id_ambito}` o `clave:id,clave2:id`) y anotar que ambas se exigen en PRE/PROD.
+    4. `backend/tests/mcp.test.js`: 3 tests nuevos de middleware (sin claves + `NODE_ENV=production` → 401; sin claves + `NODE_ENV=test` → `next()` con scope global; clave incorrecta → 401) y 1 test del guard de arranque con `jest.isolateModules` + `NODE_ENV=production` sin claves → `registerMcpHttpRoutes` lanza. Restaurar `process.env` en `afterEach`.
+  - **Archivos afectados:** `backend/mcp/http.js` (~+20 líneas, queda <130), `backend/tests/mcp.test.js`, `backend/.env.example`, `backend/docs/analisis_funcional.md` (nota en la sección MCP).
+  - **Impacto / riesgo:** Bajo en código. **Operativo:** tras desplegar, el backend no arrancará en Azure si el App Setting `MCP_API_KEY` (o `MCP_SCOPED_KEYS`) no existe; `scripts/test-mcp-prod.ps1` ya asume que PROD tiene `MCP_API_KEY`, pero conviene confirmarlo antes de subir. Sin cambios de BD ni de frontend.
+  - **Decisión tomada:** fail-fast duro en arranque (igual que JWT). Alternativa más blanda: solo `console.error` + `401` sin tumbar el proceso. Se recomienda la dura por coherencia con `jwt.js`.
+  - **Implementación realizada:** `backend/mcp/http.js` añade `isProdOrPre()`, `hasMcpKeysConfigured()` y `assertMcpAuthConfig()` (invocado en `registerMcpHttpRoutes`, exportado); el bypass sin claves responde `401` en PRE/PROD; mensaje 401 centralizado en `UNAUTHORIZED_MSG`. `.env.example` documenta `MCP_SCOPED_KEYS`. `analisis_funcional.md` §7.1 describe la seguridad del transporte HTTP.
+  - **Pruebas:** `tests/mcp.test.js` +4 tests (bloque `MCP auth hardening (IDEA-91)`): 11/11 en verde. Guard verificado por consola en `production` (sin clave → lanza; clave por defecto → lanza) y `development` (no lanza). Sin cambios de frontend ni BD.
 - [ ] **BUG-18**: Al meter un comentario desde dentro de un proyecto, se guarda correctamente pero no se vacía el campo
   - **Análisis Técnico:**
     1. **Diagnóstico del problema:**
@@ -130,14 +88,187 @@
     3. **Tests y Verificación:**
        - Suite completa de 13 test suites y 119 tests unitarios/integración en backend pasando al 100%.
   - **Archivos Afectados:** `frontend/src/components/modals/ProjectEditModal.jsx`, `frontend/src/components/modals/CreateProjectModal.jsx`, `backend/tests/validation.test.js`, `backend/docs/roadmap.md`.
-
-
-
-## 🚀 6. Pendiente de Subir (Listo para Git)
-*(Sin especificaciones pendientes de subir)*
+- [ ] **FEATURE-87**: Que el texto de la columna de comentarios de la tabla de proyectos salga con el formato que tenga, ya que se crea desde un WYSIWYG (21/09/2026)
+  - **Análisis Técnico:**
+    - **Causa raíz:** El backend eliminaba intencionadamente el HTML del último comentario importante antes de enviarlo al frontend (`c.texto_comentario.replace(/<[^>]+>/g, '')`), y el frontend lo pintaba como texto plano (`<span>{...}</span>`).
+    - **Precedente reutilizado:** El patrón para pintar `texto_comentario` con formato ya existía en [ProjectDirectionWall.jsx:234](frontend/src/pages/project-detail/ficha/ProjectDirectionWall.jsx#L234) y [ProjectExecutiveWall.jsx:193](frontend/src/pages/project-detail/ficha/ProjectExecutiveWall.jsx#L193) vía `dangerouslySetInnerHTML` con clase `wysiwyg-content`, sin sanitizado adicional (contenido interno del editor propio `RichTextEditor`, no de fuente externa).
+    - **Protección de contrato de API:** Se detectó que `ultimo_comentario` es un campo compartido por múltiples consumidores que esperan texto plano (`emailReportBuilder.js`, `reportHtmlSections.js`, `ProjectTable.jsx` legacy, `DashboardPortfolio.jsx`, `GovernanceHealthSection.jsx`, y el propio `/api/portfolio/dashboard`). Cambiar su contenido a HTML habría roto esas vistas (tags visibles como texto, comillas rotas en emails). **Decisión:** se mantiene `ultimo_comentario` (texto plano) intacto y se añade un campo nuevo `ultimo_comentario_html` únicamente para la tabla de proyectos, sin alterar ningún contrato existente.
+  - **Solución Implementada:**
+    - **Backend (`projectRead.controller.js`):** se añadió `lastCommentHtmlMap` junto al `lastCommentMap` existente, y el nuevo campo `ultimo_comentario_html` (HTML íntegro sin strip) se agrega a la respuesta de `GET /api/projects`, en paralelo al `ultimo_comentario` (texto plano) que se mantiene sin cambios para el resto de consumidores.
+    - **Frontend (`ProjectsTable.jsx`):** la celda de "Último Comentario" ahora renderiza `ultimo_comentario_html` vía `dangerouslySetInnerHTML` (clase `wysiwyg-content`), envuelta en `.comment-cell-tooltip-wrap` con line-clamp a 3 líneas (`.comment-cell-clamp`) y un tooltip en hover con el texto completo formateado (`.comment-cell-tooltip-box`).
+    - **CSS (`index.css`):** nuevas clases `.comment-cell-tooltip-wrap`, `.comment-cell-clamp` y `.comment-cell-tooltip-box`, reutilizando la animación `tooltipFadeIn` ya existente del patrón `.kpi-tooltip-*`.
+    - **Tests (`importantCommentInProjects.test.js`):** se añadieron aserciones para `ultimo_comentario_html` en los tests 3 y 5, verificando que el HTML persiste íntegro mientras `ultimo_comentario` sigue en texto plano.
+  - **Tests y Verificación:**
+    - Suite completa de backend superada al 100% (16 suites, 154 tests, incluyendo los 8 del fichero específico de este feature).
+    - `node scripts/check-line-limits.js`: `ProjectsTable.jsx` dentro de límite (283/300). `projectRead.controller.js` ya excedía el límite de 200 líneas antes de este cambio (204); pasa a 205 por la adición mínima de 2 campos — deuda técnica preexistente no introducida por esta feature, pendiente de modularización en una iteración futura.
+    - Build de producción de frontend: falla por un problema preexistente no relacionado (módulos `./backups/BackupsListTable` y `./backups/RestoreConfirmModal` inexistentes en `BackupsAdmin.jsx`, fuera del alcance de esta feature). Se verificó en su lugar con `eslint` que el fichero modificado no tiene errores de sintaxis JSX.
+    - **Smoke test visual (Playwright):** login local con usuario semilla de desarrollo, creación de un comentario importante de prueba con negrita y lista en el proyecto PRJ-2026-001, y verificación visual de que la celda de la tabla muestra el texto con formato truncado a 3 líneas y que el hover despliega el tooltip con el comentario completo formateado. **Resultado correcto** — el comentario de prueba se eliminó al finalizar la verificación para no dejar datos de prueba en la base de datos.
+    - **Pendiente:** confirmación humana ("Test OK para FEATURE-87") para pasar a la sección 6.
+  - **Archivos Modificados:** `backend/controllers/project/projectRead.controller.js`, `backend/tests/importantCommentInProjects.test.js`, `frontend/src/components/projects/ProjectsTable.jsx`, `frontend/src/index.css`, `backend/docs/roadmap.md`.
+- [x] **BUG-21**: Informe HTML no pone el % de avance del proyecto y debajo del Estado pone NaN — *(Test OK: 2026-09-25)*
+  - **Análisis Técnico:**
+    1. **Origen:** `frontend/src/utils/emailReportBuilder.js`, función `buildProjectEmailHtml()` — alimenta la pestaña "Vista Previa Visual (HTML)" y el botón "Copiar Informe HTML" del modal `EmailReportModal.jsx` ("Enviar Informe por Correo", pestaña Comunicaciones de la ficha de proyecto).
+    2. **% de avance ausente:** la función nunca pintaba `project.avance_porcentaje` (el campo real de avance). En su lugar mostraba una caja "Avance de Tiempo" leyendo `calc.tiempoTranscurridoPorcentaje`, campo que el backend (`backend/models/automations.js`) nunca calcula, así que siempre caía a `0`. La versión en texto plano del mismo informe y el informe imprimible (`reportHtmlSections.js` → `getKpisHtml()`) sí lo mostraban correctamente — esta función quedó desincronizada tras el commit `9e8a3bc` (FEATURE-52).
+    3. **Valor bajo "Estado":** la caja usaba `project.salud_proyecto`, un campo que no existe en ningún modelo/controlador del backend (campo fantasma nunca enviado por la API), heredado de antes de la homogeneización de KPIs.
+  - **Solución Implementada:**
+    - Se sustituyó la caja "Avance de Tiempo" por "Avance del Proyecto", usando `project.avance_porcentaje ?? calc.avance_porcentaje ?? 0` (misma lógica ya validada en `buildProjectEmailBody()` / `getKpisHtml()`).
+    - Se eliminó `saludStr`/`project.salud_proyecto`. La caja de cabecera ahora muestra **el Estado real del proyecto** (`project.Estado?.nombre_estado || project.estado`, ej. "En Ejecución", "Go-Live"…) **junto al** semáforo RAG (`project.indicador_rag`, con icono y color 🔴/🟡/🟢), igual que ya hace `getKpisHtml()` en el informe imprimible — ambos datos se muestran, ninguno sustituye al otro.
+    - No requirió cambios de backend, migraciones ni de esquema — `avance_porcentaje`, `Estado` e `indicador_rag` ya existían y se servían en la ficha de proyecto.
+  - **Archivos modificados:** `frontend/src/utils/emailReportBuilder.js` (función `buildProjectEmailHtml`).
+  - **Tests y Verificación:**
+    - `eslint` sobre el fichero modificado: sin errores. `node --check`: módulo sintácticamente válido.
+    - Ejecución directa de `buildProjectEmailHtml()` con un proyecto de prueba (Estado "Go-Live", RAG "AMARILLO", avance 67%): la salida HTML mostró correctamente "Go-Live" + "🟡 AMARILLO" en la misma caja y "Avance del Proyecto: 67%"; sin la cadena `NaN` ni referencias a `salud_proyecto`.
+    - `node scripts/check-line-limits.js`: el fichero ya excedía las 300 líneas de forma preexistente antes de este fix (463 líneas); deuda técnica ya trackeada junto a otros 21 ficheros del proyecto, no agravada de forma relevante por este cambio puntual (+4 líneas netas).
+    - **Build de producción:** `npm run build` falla por un error preexistente y no relacionado (`BackupsAdmin.jsx` importa dos ficheros inexistentes de la feature de backups del panel de administración) — fuera del alcance de BUG-21, no tocado.
+    - **Test OK confirmado por el usuario** (25/09/2026): verificación visual en el modal "Enviar Informe por Correo" → "Vista Previa Visual (HTML)" correcta.
+- [x] **FEATURE-86 (IDEA-86)**: En las iniciativas ligeras, aunque asignes un partner no aparece — *(2026-09-25)*
+  - **Análisis Técnico:**
+    1. **Diagnóstico:** El campo `id_proveedor` (Socio Tecnológico) ya estaba totalmente soportado a nivel de backend independientemente de `es_iniciativa_ligera` (modelo Sequelize y esquemas Joi sin restricción condicional). El bloqueo era exclusivamente de frontend: `CreateProjectModal.jsx` ocultaba el selector cuando "Iniciativa Ligera" estaba activada, y tanto `CreateProjectModal.jsx` como `ProjectEditModal.jsx` forzaban `id_proveedor` a `null` en el payload de guardado de forma incondicional para iniciativas ligeras, descartando la selección del usuario. `ProjectsTable.jsx` ocultaba además el dato en la columna "Partner" aunque existiera.
+    2. **Solución Implementada:**
+       - **`CreateProjectModal.jsx`:** Se eliminó el condicional `{!newProject.es_iniciativa_ligera && (...)}` que ocultaba el selector "Socio Tecnológico" — ahora es visible siempre, independientemente del tipo de iniciativa. En el payload de guardado, `id_proveedor` ya no depende de `es_iniciativa_ligera`: se envía siempre que el usuario lo seleccione (`id_proveedor: newProject.id_proveedor ? parseInt(newProject.id_proveedor, 10) : null`).
+       - **`ProjectEditModal.jsx`:** Mismo cambio en el payload de guardado — se dejó de forzar `null` cuando `es_iniciativa_ligera = true`, respetando el valor elegido por el usuario en el selector (que ya era visible sin condicionar).
+       - **`ProjectsTable.jsx`:** Se quitó `project.es_iniciativa_ligera ||` de la condición de la columna "Partner" — ahora muestra el proveedor real si existe, y "—" únicamente cuando no hay proveedor asignado.
+       - Se mantuvieron sin cambios el resto de restricciones exclusivas de iniciativas ligeras (budget, CAPEX, progreso, fechas), ya que la idea solo afectaba al partner.
+       - Se revisó `Vendor360.jsx` y los generadores de informes (`reportHtmlSections.js`, `emailReportBuilder.js`, `dashboard.controller.js`, `dashboardTimeline.controller.js`): ninguno aplica un filtro adicional sobre `es_iniciativa_ligera` para el proveedor, por lo que no requerían cambios.
+       - Backend: sin cambios, tal y como se estimó en el análisis.
+    3. **Corrección adicional tras feedback visual del usuario:** La ficha de proyecto (pestaña "Ficha") seguía mostrando "Partner Adjudicatario: N/A (Ligero)" para una iniciativa ligera con partner asignado, pese a que el selector de edición ya mostraba correctamente el partner. Causa: el mismo patrón de bloqueo (`project.es_iniciativa_ligera || !project.Proveedor`) existía además en dos puntos no cubiertos por el análisis original:
+       - [ProjectGovernanceAttributes.jsx:68](file:///c:/PruebasIA/PMOClaude/frontend/src/pages/project-detail/ficha/ProjectGovernanceAttributes.jsx#L68) — bloque "Atributos de Gobernanza" de la Ficha de proyecto (el que reportó el usuario).
+       - [ProjectTable.jsx:199](file:///c:/PruebasIA/PMOClaude/frontend/src/components/ProjectTable.jsx#L199) — tabla de proyectos legacy usada por `DashboardSummaryTable.jsx` en los dashboards.
+       - Se corrigieron ambos con la misma lógica aplicada en `ProjectsTable.jsx`: el proveedor se muestra siempre que exista, "N/A (Ligero)" solo si es ligera y no tiene proveedor, y "—" si es estándar y no tiene proveedor.
+       - Adicionalmente se detectó y corrigió en `CreateProjectModal.jsx` que, al alternar el desplegable "Tipo de Iniciativa" hacia "Iniciativa Ligera", el formulario reseteaba `id_proveedor: ''` junto con los campos de CAPEX/budget — un residuo del bloqueo original que borraba la selección de partner del usuario al cambiar de tipo. Se eliminó ese reseteo específico, manteniendo el de CAPEX/budget (que sí siguen sin aplicar a iniciativas ligeras).
+    4. **Tests y Verificación:**
+       - **Verificación de persistencia real:** Script de consola directo contra el modelo Sequelize (`Proyectos.update({ es_iniciativa_ligera: true, id_proveedor: <vendor> })` + `reload()`) confirmando que el partner se guarda y se recupera correctamente en la BD para una iniciativa ligera.
+       - Suite completa de backend superada al 100% (16 suites, 154 tests) en ambas iteraciones — sin cambios de backend, se ejecutó para confirmar ausencia de regresiones.
+       - `node scripts/check-line-limits.js`: `CreateProjectModal.jsx` (604 líneas) y `ProjectEditModal.jsx` (448 líneas) ya excedían el límite de 300 líneas de forma preexistente antes de este cambio; deuda técnica no agravada de forma relevante. `ProjectsTable.jsx` dentro de límite.
+       - `eslint` sobre los ficheros modificados: los errores reportados (`React` importado sin uso, `contactosList` sin uso, `setState` síncrono en efecto, `handleKeyUserToggle` sin uso) son deuda preexistente ajena a este cambio — confirmado comparando contra el diff real.
+       - **Smoke test visual (Playwright):** (1) apertura del modal "Registrar Nuevo Proyecto" con "Tipo de Iniciativa" = "Iniciativa Ligera / Tarea Individual" — se confirmó visualmente que el selector "Socio Tecnológico" aparece y lista todos los partners disponibles. (2) Tras la corrección adicional, navegación directa a la ficha real `PRJ-2026-025` (proyecto de prueba del usuario, iniciativa ligera con partner "Indra Minsait" asignado): el bloque "Partner Adjudicatario" muestra correctamente "Indra Minsait" en lugar de "N/A (Ligero)". Tests y capturas temporales eliminados al finalizar.
+       - **Build de producción de frontend:** falla por el mismo problema preexistente y no relacionado ya documentado en FEATURE-87/BUG-21 (`BackupsAdmin.jsx` importa `./backups/BackupsListTable` y `./backups/RestoreConfirmModal`, inexistentes en disco). Fuera del alcance de FEATURE-86; no se ha tocado.
+       - **Validación del usuario:** el usuario probó la funcionalidad en el navegador, reportó el punto no cubierto en la Ficha de proyecto, y tras el fix adicional dio el "Test OK".
+  - **Archivos Modificados:** `frontend/src/components/modals/CreateProjectModal.jsx`, `frontend/src/components/modals/ProjectEditModal.jsx`, `frontend/src/components/projects/ProjectsTable.jsx`, `frontend/src/pages/project-detail/ficha/ProjectGovernanceAttributes.jsx`, `frontend/src/components/ProjectTable.jsx`, `backend/docs/roadmap.md`.
+- [x] **FEATURE-88 (IDEA-88)**: Botón para abrir un proyecto en una nueva ventana/pestaña — *(2026-09-24)*
+  - **Análisis Técnico:**
+    1. **Contexto:** La navegación a la ficha de proyecto es SPA vía React Router (`navigate('/proyecto/' + id)`), sin enlace `<a href>` real sobre el que hacer Ctrl+Click/clic central. Se decidió (OK del usuario) implementar el botón en todas las tablas/listas de proyectos con acción "Ver Ficha" existentes, no solo en la tabla principal.
+    2. **Solución Implementada:** Se añadió un botón/icono `ExternalLink` (lucide-react) con `onClick={() => window.open('/proyecto/' + id, '_blank')}` en cada punto de listado de proyectos:
+       - `ProjectsTable.jsx` (tabla principal de Proyectos): nuevo botón junto a "Ficha" y "Comentar" en la columna Acción.
+       - `ProjectTable.jsx` (tabla legacy usada por Dashboard de Proyectos vía `DashboardSummaryTable.jsx`): nuevo botón junto a "Ficha".
+       - `DashboardPortfolio.jsx` (tabla propia "Resumen de Proyectos del Portfolio"): nuevo botón junto a "Ver Ficha".
+       - `Vendor360.jsx` (tabla de proyectos gestionados por el partner en la Ficha 360°): nuevo botón junto a "Ver Ficha".
+       - `ProjectTimelineRow.jsx` (Timeline/Gantt): al ser una fila de etiqueta clicable (no una tabla con columna Acción), se añadió un pequeño botón-icono con `stopPropagation()` junto al nombre del proyecto para no interferir con el clic de navegación/expansión existente.
+    3. **i18n:** Nueva clave `projectsTable.openNewWindow` sincronizada en `es.json` ("Abrir en nueva ventana"), `en.json` ("Open in new window") y `pt.json` ("Abrir em nova janela"). En `ProjectTimelineRow.jsx` se mantuvo el `title` hardcodeado en español, consistente con el resto de textos ya hardcodeados preexistentes en ese fichero (deuda i18n preexistente no introducida por esta feature).
+    4. **Backend:** Sin cambios.
+  - **Tests y Verificación:**
+    - `node scripts/check-line-limits.js`: `ProjectsTable.jsx` y `ProjectTimelineRow.jsx` dentro de límite. `ProjectTable.jsx` (326/300), `DashboardPortfolio.jsx` (498/300) y `Vendor360.jsx` (380/300) ya excedían el límite de forma preexistente antes de este cambio; el incremento neto por fichero (+9, +14 y +10 líneas respectivamente) no agrava de forma relevante la deuda técnica ya trackeada.
+    - `eslint` sobre los 5 ficheros modificados: los errores/warnings reportados (imports `React`/`PieChart` sin uso, `setState` síncrono en efecto, reglas de `react-refresh`) son deuda preexistente ajena a este cambio, confirmado comparando contra el diff real.
+    - Suite completa de backend ejecutada para confirmar ausencia de regresiones (sin cambios de backend): 16 suites, 154 tests al 100%.
+    - **Smoke test visual (Playwright):** login con usuario semilla de desarrollo (`admin@dacsa.com`), selección de ámbito "Todos los Ámbitos". En la tabla principal de Proyectos (`/proyectos`) se verificó visualmente que aparecen los 3 botones de acción (Ficha, Comentar, icono de enlace externo) sin romper el layout de la columna Acción, y que al pulsar el nuevo botón se abre correctamente la ficha del proyecto (`/proyecto/PRJ-2026-001`) en una pestaña nueva del navegador, sin errores de consola. Se verificó igualmente en Dashboard Portfolio (`/dashboard-portfolio`) que el botón aparece junto a "Ficha" en su tabla de resumen. Build de producción de frontend: falla por el problema preexistente y no relacionado ya documentado en FEATURE-86/87/BUG-21 (`BackupsAdmin.jsx` con imports inexistentes); no se ha tocado, fuera de alcance. Script y capturas temporales de la verificación eliminados al finalizar.
+    - **Validación del usuario:** el usuario probó la funcionalidad en el navegador y confirmó "funciona ok".
+  - **Archivos Modificados:** `frontend/src/components/projects/ProjectsTable.jsx`, `frontend/src/components/ProjectTable.jsx`, `frontend/src/pages/DashboardPortfolio.jsx`, `frontend/src/pages/Vendor360.jsx`, `frontend/src/components/timeline/ProjectTimelineRow.jsx`, `frontend/src/locales/es.json`, `frontend/src/locales/en.json`, `frontend/src/locales/pt.json`, `backend/docs/roadmap.md`.
+- [x] **IDEA-85**: Que las revisiones de riesgos con fechas, salgan también en las tareas pendientes — *(2026-09-24)*
+  - **Análisis Técnico:**
+    - El módulo de "tareas pendientes" no es un modelo propio, sino un **agregador**: `getPendingAssistant` en `backend/controllers/assistantController.js`, expuesto vía `GET /assistant/pending?days=`. Ya agregaba `Tareas` y `PlanesComunicacion`; se añadió `Riesgos` como tercera fuente.
+    - El modelo `Riesgos` (`backend/models/index.js:962-1035`) ya tenía el campo `fecha_proxima_revision` (`DATEONLY`), no requirió migración.
+  - **Solución Implementada:**
+    - **Backend:** Se extrajo `isPlanPendingInWindow` a `backend/services/pendingAssistant.service.js` (nuevo, 54 líneas) junto con el nuevo helper `filterPendingRisks`, para liberar margen en `assistantController.js` (145/200 líneas). El controller consulta `Riesgos` con `estado_riesgo: 'ACTIVO'` por proyecto y filtra en JS las revisiones vencidas o dentro de la ventana `?days=` (mismo criterio que `Tareas`), añadiendo `riesgos: []` al `projectMap` con flag `isOverdue`.
+    - **Frontend:** Se creó el subcomponente `frontend/src/components/assistant/PendingRisksSection.jsx` (42 líneas) para renderizar la nueva sección "Revisión de Riesgos" en `PendingAssistantDrawer.jsx` (271/300 líneas), con botón que navega al proyecto (`onViewProject`, reusando `handleViewProject` de `App.jsx`).
+    - **i18n:** Nuevas claves `assistant.risksHeader`, `assistant.nextReview`, `assistant.viewRisk` sincronizadas en `es.json`, `en.json` y `pt.json`.
+  - **Tests y Verificación:**
+    - `backend/tests/assistant.test.js` ampliado con un riesgo vencido de prueba y aserciones sobre `projectItem.riesgos`. Ejecutado y en verde.
+    - Verificación manual de persistencia/lectura contra la BD local: el riesgo `RSG-2026-001` (vencido) aparece correctamente en el agregador.
+    - `node scripts/check-line-limits.js`: ningún fichero nuevo o modificado de esta feature supera el límite.
+    - Smoke test visual (Playwright headless) del Drawer de Asistente de Pendientes: la sección "Revisión de Riesgos" se renderiza correctamente entre "Tareas del Proyecto" y "Planes de Comunicación", con el riesgo `RSG-2026-001` marcado como vencido (estilo consistente con las tarjetas de tarea vencida). Sin errores de consola atribuibles al cambio.
+    - **Validación del usuario:** El usuario reportó inicialmente que el riesgo no aparecía en su lista de pendientes en el navegador; se diagnosticó que la sesión del navegador estaba autenticada como otro usuario (Administrador, PM de un proyecto distinto), no como el PM real del proyecto del riesgo. No era un bug de la feature — confirmado por el usuario ("dalo por OK").
+  - **Archivos Modificados/Creados:** `backend/controllers/assistantController.js`, `backend/services/pendingAssistant.service.js` (nuevo), `backend/tests/assistant.test.js`, `frontend/src/components/assistant/PendingAssistantDrawer.jsx`, `frontend/src/components/assistant/PendingRisksSection.jsx` (nuevo), `frontend/src/App.jsx`, `frontend/src/locales/{es,en,pt}.json`.
+- [x] **FEATURE-89 (IDEA-89)**: Añadir un contador en las tablas que diga cuantos registros tienen (24/09/2026)
+  - **Solución Implementada:**
+    - **`ProjectsTable.jsx`:** Se añadió una etiqueta `{t('projectsTable.recordCount', { count: projects.length })}` justo encima del `m3-table-wrapper`, mostrando el número de proyectos actualmente cargados (ya filtrados en servidor, sin paginación en esta pantalla).
+    - **i18n:** Nueva clave `projectsTable.recordCount` con pluralización correcta (`_one` / `_other`, formato requerido por la versión de i18next instalada, v26) sincronizada en `es.json`, `en.json` y `pt.json`. Durante el smoke test se detectó que el sufijo `_plural` propuesto inicialmente en el análisis no pluraliza con esta versión de i18next (reglas de plural v4) — se corrigió a `_one`/`_other` antes de dar la feature por buena.
+    - Alcance mantenido según lo acordado: solo `ProjectsTable.jsx` (tabla principal de Proyectos), sin tocar el resto de tablas `m3-table`.
+  - **Tests y Verificación:**
+    - Suite completa de backend superada al 100% (16 suites, 154 tests) — sin cambios de backend.
+    - `eslint` sobre los ficheros modificados: sin errores nuevos.
+    - **Smoke test visual (Playwright):** confirmado que la tabla muestra "24 proyectos" correctamente pluralizado.
+    - **Test OK confirmado por el usuario** (24/09/2026).
+  - **Archivos Modificados:** `frontend/src/components/projects/ProjectsTable.jsx`, `frontend/src/locales/es.json`, `frontend/src/locales/en.json`, `frontend/src/locales/pt.json`, `backend/docs/roadmap.md`.
+- [x] **FEATURE-90 (IDEA-90)**: En el modal de Comentario Rápido, añadir nombre del proyecto y PM (solo se mostraba el código) (24/09/2026)
+  - **Solución Implementada:**
+    - **`ProjectsTable.jsx`:** `onOpenQuickComment` ahora recibe el objeto `project` completo en lugar de solo `project.id_proyecto`.
+    - **`Projects.jsx`:** El estado `quickCommentProjectId` se renombró a `quickCommentProject` (guarda el proyecto completo). Se pasan a `QuickCommentModal` las nuevas props `projectName` y `pmName`, además de `projectId`.
+    - **`QuickCommentModal.jsx`:** El párrafo descriptivo ahora muestra código, nombre del proyecto y PM. Aprovechando el cambio, se migró todo el texto del modal a i18n (`useTranslation()`), corrigiendo la deuda i18n señalada en el análisis. Se reutilizó la clave existente `projectsTable.pm` para el label del PM.
+    - **i18n:** Nueva sección `quickCommentModal` (18 claves) sincronizada en `es.json`, `en.json` y `pt.json`.
+  - **Tests y Verificación:**
+    - Suite completa de backend superada al 100% (16 suites, 154 tests) — sin cambios de backend.
+    - `eslint` sobre los ficheros modificados: sin errores nuevos.
+    - **Smoke test visual (Playwright):** confirmado que el modal muestra código, nombre del proyecto y PM correctamente, sin errores de consola.
+    - **Test OK confirmado por el usuario** (24/09/2026).
+  - **Archivos Modificados:** `frontend/src/components/modals/QuickCommentModal.jsx`, `frontend/src/components/projects/ProjectsTable.jsx`, `frontend/src/pages/Projects.jsx`, `frontend/src/locales/es.json`, `frontend/src/locales/en.json`, `frontend/src/locales/pt.json`, `backend/docs/roadmap.md`.
+- [x] **FEATURE-87 (IDEA-87)**: Al entrar al detalle de un proyecto desde el listado de Proyectos y volver atrás, la lista saltaba al principio y se perdía la posición de scroll donde estaba trabajando el usuario (24/09/2026)
+  - **Corrección del diagnóstico inicial:** El primer análisis interpretó el síntoma como relacionado con la publicación de comentarios/Notas de Dirección en la ficha de proyecto, y se implementó un fix en `ProjectDetail.jsx` (evitar refetch completo de comentarios). Ese cambio es una mejora legítima por sí sola y se mantiene, pero no era la causa del problema reportado. El usuario aclaró el escenario real: navegar desde el listado de Proyectos a la ficha de un proyecto y pulsar "Volver".
+  - **Análisis Técnico (causa real):** La navegación usa `react-router-dom` (`App.jsx`): `handleViewProject` hace `navigate('/proyecto/' + id)` y el botón "Volver" de `ProjectDetailHeader` hace `navigate(-1)`. Al cambiar de ruta, `<Routes>` desmonta por completo el componente `Projects` (listado) y monta `ProjectDetailWrapper`; al volver, `Projects` se vuelve a montar desde cero y vuelve a pedir los datos (`fetchProjects()` en su `useEffect`). El contenedor con scroll real es `.content-wrapper` (`overflow-y: auto`, `App.jsx` línea ~968), que persiste entre rutas, pero como su contenido se sustituye por completo (primero por la ficha, más corta durante su carga; luego por la lista vacía/`loading` al volver), el navegador ajusta (clampa) su `scrollTop` a la nueva altura, mucho menor, perdiendo la posición. No existía ninguna lógica de restauración de scroll para esta navegación.
+  - **Solución Implementada:**
+    - **`App.jsx`:** se añadió un `ref` (`contentWrapperRef`) sobre el div `.content-wrapper` y un mapa en `ref` (`scrollPositions`, keyed por `location.pathname`) para recordar el scroll de cada ruta. `handleViewProject` y `handleViewVendor` guardan el `scrollTop` actual justo antes de navegar (único momento fiable, antes de que el contenido cambie). Un `useEffect` sobre `location.pathname` restaura ese valor al volver a esa ruta y usa un `MutationObserver` (con timeout de seguridad de 2s) para reaplicarlo mientras el listado sigue recomponiendo su DOM tras el `fetch` asíncrono.
+    - La misma lógica cubre cualquier pantalla que navegue a `/proyecto/:id` o `/proveedor/:id` y vuelva (Proyectos, Dashboard de Portfolio, Dashboard de Proyectos, Timeline, Vendor360), ya que todas comparten `handleViewProject`/`handleViewVendor` y el mismo `.content-wrapper`.
+  - **Tests y Verificación:**
+    - `eslint` sobre `App.jsx`: sin errores nuevos en las líneas añadidas (los errores/warnings preexistentes del fichero son deuda ajena a este cambio).
+    - Verificado que el módulo transforma correctamente vía el dev server de Vite (sin errores de sintaxis). `npm run build`: falla por el problema preexistente y no relacionado ya documentado en FEATURE-86 (`BackupsAdmin.jsx`); fuera de alcance.
+    - Smoke test E2E automatizado (Playwright) descartado tras bloquearse repetidamente en el plumbing del selector de ámbito (no relacionado con el fix), siguiendo la regla del proyecto de detenerse tras 2 fallos consecutivos del mismo comando.
+    - **Test OK confirmado por el usuario** tras validación manual en navegador (24/09/2026).
+  - **Archivos Modificados:** `frontend/src/App.jsx`, `frontend/src/pages/ProjectDetail.jsx` (fix previo de comentarios, mantenido), `backend/docs/roadmap.md`.
 
 
 ## 📦 7. Completado e Integrado (Historial)
+- [x] **IDEA-99**: Búsqueda de personas en la Matriz RACI insensible a acentos (ej: "garcia" debe encontrar "García") — implementada el 02/11/2026. — *(Test OK y subido a PRO: 2026-12-22)*
+  - **Cambio:** nueva utilidad `frontend/src/utils/normalizeText.js` (NFD + eliminación de diacríticos + minúsculas) aplicada al filtro de `SearchableContactSelect.jsx` (nombre, apellidos y empresa). Al ser el combo compartido, aplica a la RACI, al modal CR y al resto de selectores de contactos. Sin cambios de backend, BD ni i18n. Build de Vite OK.
+- [x] **IDEA-98**: Añadir en la Matriz RACI una leyenda/ayuda con el significado y un ejemplo de cada rol: R (Responsable), A (Aprobador), C (Consultado) e I (Informado) — implementada el 02/11/2026. — *(Test OK y subido a PRO: 2026-12-22)*
+  - **Cambio:** nuevo `frontend/src/components/RaciLegend.jsx` (leyenda plegable `<details>` con significado + ejemplo de cada letra) y `frontend/src/utils/raciColors.js` (colores R/A/C/I compartidos). Se muestra bajo la tabla de `ProjectRaciTable.jsx` y bajo los checks de `RaciModal.jsx`. Los tooltips de las letras en la tabla usan ahora la misma explicación traducida (antes "Responsible/Accountable…" fijo en inglés).
+  - **i18n:** claves `raciLegend.title|R|A|C|I` en `es.json`, `en.json` y `pt.json`. Sin cambios de backend ni BD. Build de Vite OK.
+- [x] **IDEA-97**: Hacer más ancho el modal de Cambio de Alcance (Editar/Nueva Solicitud de Cambio CR): los combos de Solicitante/Aprobador (Matriz RACI) y el selector de Estado se salen del marco del modal — implementada el 02/11/2026. — *(Test OK y subido a PRO: 2026-12-22)*
+  - **Cambio:** `frontend/src/components/modals/CrModal.jsx`: `maxWidth` 640px → 760px y columnas de grid `1fr 1fr` → `minmax(0, 1fr) minmax(0, 1fr)` (evita que un nombre largo en el combo desborde la columna). Sin cambios de backend, BD ni i18n.
+- [x] **IDEA-92**: Validar nombres de tabla y columna en `restoreData` (`backend/utils/backup.js`) antes de interpolarlos en SQL crudo — implementada el 02/10/2026. — *(Test OK y subido a PRO: 2026-12-22)*
+  - **Contexto:** la interpolación de `${schema}` en `autoSchema.js`/migraciones es teórica (solo `DB_SCHEMA` de despliegue) y se descartó. El vector real era `POST /admin/backups/upload` (solo admin): `Object.keys(backup.tables)` y `Object.keys(rows[0])` se interpolaban sin validar en `ALTER TABLE`, `DELETE FROM`, `SET IDENTITY_INSERT` e `INSERT INTO`.
+  - **Solución Implementada:**
+    - [x] Nueva función `assertRestorableNames(tables, existingTables)` en `backend/utils/backup-helpers.js`: rechaza con `Error` cualquier tabla ausente en la whitelist real de la BD y cualquier columna que no cumpla `^[A-Za-z0-9_]+$`.
+    - [x] `restoreData` la invoca con `await getTableNames()` justo tras leer el JSON y antes de desactivar constraints, así ningún SQL se ejecuta con nombres no validados.
+    - [x] Sin cambios de contrato en `backups.controller.js` (el error cae en `next(err)` como hasta ahora).
+    - [x] No se tocaron `autoSchema.js`, `seed.js` ni migraciones.
+  - **Tests y Verificación:**
+    - `backend/tests/backupRestore.test.js`: 6 tests (3 unitarios del helper + 3 de integración con `restoreData` sobre SQLite) — nombre de tabla malicioso y nombre de columna malicioso son rechazados y el conteo de `Sedes` no cambia. **6/6 OK.**
+    - `node scripts/check-line-limits.js`: `backup.js` 195/200, `backup-helpers.js` 80/200. Sin nuevos excesos.
+  - **Archivos Modificados:** `backend/utils/backup.js`, `backend/utils/backup-helpers.js`, nuevo `backend/tests/backupRestore.test.js`, `CHANGELOG.md`, `backend/docs/roadmap.md`.
+- [x] **BUG-22**: En el Manual de Usuario y Formación, el índice de contenidos lateral aparece vacío — *(Test OK y subido a PRO: 2026-12-22)*
+  - **Análisis Técnico:** `UserManualModal.jsx` construye el índice lateral (`tocItems`) partiendo `rawMarkdown.split('\n')` y aplicando `line.match(/^##\s+(.+)$/)` a cada línea. El fichero `docs/manual_formacion_usuarios.md` usa saltos de línea CRLF (Windows), por lo que cada línea partida por `'\n'` conserva un `\r` final (`"## Título\r"`). Como `.` en JavaScript no matchea el carácter `\r` (es un terminador de línea para la regex) y no se usaba el flag `s` (dotall), la regex nunca matcheaba ningún encabezado y `tocItems` quedaba siempre vacío — aunque el contenido markdown se renderizaba correctamente con `marked` (que sí es tolerante a CRLF).
+  - **Solución Implementada:** En `UserManualModal.jsx`, se cambió `rawMarkdown.split('\n')` por `rawMarkdown.split(/\r\n|\n/)`, normalizando ambos estilos de salto de línea antes de aplicar las regex de detección de encabezados (`##`/`###`).
+  - **Tests y Verificación:**
+    - Simulación directa en Node contra el fichero real `frontend/public/docs/manual_formacion_usuarios.md`: con el fix, se detectan correctamente 40 encabezados (antes, 0).
+    - `eslint` sobre el fichero modificado: sin errores nuevos (los errores preexistentes — imports sin usar, `setState` síncrono en efecto — ya existían antes de este cambio).
+    - **Pendiente:** confirmación visual del usuario reabriendo el Manual de Usuario y verificando que el índice lateral ahora lista los capítulos.
+  - **Archivos Modificados:** `frontend/src/components/modals/UserManualModal.jsx`, `CHANGELOG.md`, `backend/docs/roadmap.md`.
+- [x] **BUG-23**: En Modo Mantenimiento (Panel de Administración), el monitor de Sesiones Activas dispara un bucle infinito de peticiones a `/admin/active-sessions`, agotando el pool de conexiones a BD y provocando error al guardar/activar el mantenimiento — *(2026-09-25)* — *(Test OK y subido a PRO: 2026-12-22)*
+  - **Análisis Técnico:** `MaintenanceConfigCard.jsx` pasaba a `<ActiveSessionsTable onSessionsUpdate={(data) => setSessionsData(data)} />` una función inline, recreada en cada render. `ActiveSessionsTable.jsx` usa esa prop como dependencia de un `fetchSessions` (`useCallback`) que a su vez dispara un `useEffect(() => { fetchSessions(); }, [fetchSessions])`: cada fetch llama a `onSessionsUpdate(data)` → `setSessionsData` en el padre → re-render del padre → nueva referencia de la función inline → nuevo `fetchSessions` → nuevo fetch, en bucle sin fin (visible en la pestaña Red como cientos de peticiones `active-sessions` fallando en 2-5ms). Con el pool de Sequelize a `max: 20` conexiones (`backend/config/db.config.js`), el bucle agota el pool en segundos; cualquier otra petición a BD en curso (como `PUT /admin/maintenance` al activar el mantenimiento) queda esperando una conexión libre hasta el timeout de `acquire: 30000`, devolviendo un error que aparenta ser de conexión con la base de datos cuando en realidad es saturación del pool causada por este bucle del frontend.
+  - **Solución Implementada:** En `MaintenanceConfigCard.jsx`, se memoizó el callback con `useCallback` (`handleSessionsUpdate`) antes de pasarlo a `ActiveSessionsTable`, rompiendo la cadena de referencias inestables.
+  - **Tests y Verificación:**
+    - `eslint` sobre el fichero modificado: sin errores nuevos (los preexistentes — `React`/`Users` sin usar, `setState` síncrono en efecto de montaje — ya existían antes de este cambio).
+    - Verificado que el módulo transforma correctamente vía el dev server de Vite (sin errores de sintaxis).
+    - Revisado el historial de git del fichero: un único commit desde su creación (release v4.4.0, sin cambios posteriores), confirmando que el bucle llevaba presente desde entonces sin haberse corregido antes a nivel de código.
+    - **Pendiente de desplegar:** el usuario confirmó que el problema (avalancha de peticiones + error de conexión con BD al activar mantenimiento) se reproducía en PRO: despliegue del fix en curso por el usuario a PRE y PRO.
+  - **Archivos Modificados:** `frontend/src/components/admin/MaintenanceConfigCard.jsx`, `CHANGELOG.md`, `backend/docs/roadmap.md`.
+- [x] **BUG-20**: Error "Se requiere una lista no vacía de facturas" al confirmar la generación de cobros/facturas recurrentes — *(Release v4.4.0: 2026-09-16)*
+  - Ya documentado en `CHANGELOG.md` [4.4.0]. Entrada movida desde la sección 6, donde quedó como duplicado obsoleto tras el lanzamiento.
+  - **Archivos Modificados:** `backend/controllers/item/financial.controller.js`, `backend/middlewares/validations/invoice.validation.js`, `backend/tests/validation.test.js`, `backend/tests/api.test.js`.
+- [x] **FEATURE-84**: Tabla de Contactos de Partner con Buscador Multi-campo y Botón de Nuevo en Ficha 360° — *(Release v4.4.0: 2026-09-16)*
+  - Ya documentado en `CHANGELOG.md` [4.4.0] ("Rediseño Visual de Contactos de Partner"). Entrada movida desde la sección 6, donde quedó como duplicado obsoleto tras el lanzamiento.
+  - **Archivos Modificados:** `frontend/src/components/vendor/VendorContactsTable.jsx`, `frontend/src/components/vendor/VendorGeneralInfoCard.jsx`, `frontend/src/pages/Vendor360.jsx`, `frontend/src/locales/es.json`, `frontend/src/locales/en.json`, `frontend/src/locales/pt.json`.
+- [x] **FEATURE-83**: Segregación de Confidencialidad Departamental por Ámbito y Nuevo Perfil `DIRECTOR_GENERAL` — *(Release v4.4.0: 2026-09-16)*
+  - Ya documentado en `CHANGELOG.md` [4.4.0]. Entrada movida desde la sección 6, donde quedó como duplicado obsoleto tras el lanzamiento. Nota: este número de feature coincide por casualidad con el "FEATURE-83 (IDEA-83)" del Muro de Dirección listado más abajo — son dos funcionalidades distintas que recibieron el mismo número en sesiones distintas.
+  - **Archivos Afectados:** `backend/migrations/22_add_director_general_perfil.js`, `backend/models/index.js`, `backend/autoSchema.js`, `backend/middlewares/scopeMiddleware.js`, `backend/controllers/ambitosController.js`, `backend/controllers/admin/user.controller.js`, `backend/controllers/project/projectWrite.controller.js`, `backend/controllers/project/projectRead.controller.js`, `backend/controllers/item/directionComment.controller.js`, `backend/controllers/meta/dashboard.controller.js`, `backend/tests/directorGeneralScopeSecurity.test.js`, `frontend/src/context/AuthContext.jsx`, `frontend/src/components/UserMenuDropdown.jsx`, `frontend/src/components/modals/AmbitoSelectionModal.jsx`, `frontend/src/components/admin/UserFormAdmin.jsx`, `frontend/src/components/admin/UsersAdmin.jsx`, `frontend/src/App.jsx`, `frontend/src/pages/Projects.jsx`, `frontend/src/pages/ProjectDetail.jsx`, `frontend/src/pages/project-detail/ProjectDetailHeader.jsx`, `frontend/src/components/modals/ReportModal.jsx`, `frontend/src/components/modals/DashboardReportModal.jsx`, `frontend/src/components/modals/CommandPaletteModal.jsx`, `frontend/src/index.css`, `frontend/src/locales/es.json`, `frontend/src/locales/en.json`, `frontend/src/locales/pt.json`.
+- [x] **BUG-17**: Corrección de Gasto Comprometido vs Gasto Real en Facturas de Proyecto — *(Release v4.5.0: 2026-09-25)*
+  - Código ya integrado en git antes de esta sesión, pero nunca se había documentado en el CHANGELOG. Documentado ahora en `CHANGELOG.md` [4.5.0]. Entrada movida desde la sección 6.
+  - **Archivos Modificados:** `backend/models/automations.js`, `backend/tests/financial.test.js`, `frontend/src/pages/project-detail/tabs/ProjectFinanzasTab.jsx`, `frontend/src/locales/es.json`, `frontend/src/locales/en.json`, `frontend/src/locales/pt.json`, `frontend/src/utils/reportHtmlSections.js`, `frontend/src/utils/dashboardReportHtmlComponents.js`, `frontend/src/utils/dashboardReportGenerator.js`, `frontend/src/utils/emailReportBuilder.js`.
+- [x] **BUG-19**: Comprobar duplicados al crear/editar contactos de empresa (validar email único por proveedor) — *(Release v4.5.0: 2026-09-25)*
+  - Código ya integrado en git antes de esta sesión, pero nunca se había documentado en el CHANGELOG. Documentado ahora en `CHANGELOG.md` [4.5.0]. Entrada movida desde la sección 6.
+  - **Archivos Modificados:** `backend/controllers/vendorController.js`, `backend/tests/api.test.js`.
+- [x] **BUG-16**: Al guardar un tag aparece un error "fetchMetadata" y luego parece que lo crea — *(Release v4.5.0: 2026-09-25)*
+  - Código ya integrado en git antes de esta sesión, pero nunca se había documentado en el CHANGELOG. Documentado ahora en `CHANGELOG.md` [4.5.0]. Entrada movida desde la sección 6.
+  - **Archivos Modificados:** `frontend/src/pages/ProjectDetail.jsx`.
 - [x] **FEATURE-83 (IDEA-83): Muro de Dirección (Canal Confidencial) y Resaltado Temporal de Informes Ejecutivos** (2026-09-07)
   - **Análisis Técnico:** Se implementó una segregación absoluta y confidencial entre las anotaciones operativas de los Project Managers y los acuerdos estratégicos del Comité de Dirección:
     1. **Modelo de Datos y Migración:** Se creó la migración Sequelize `23_create_direction_comments.js` que crea la tabla `Comentarios_Direccion` con claves foráneas e índices hacia `Proyectos` y `Usuarios` (autor y modificador), y migra automáticamente los registros históricos marcados como `para_direccion = true`. Se definió el modelo `ComentariosDireccionProyecto` en `backend/models/index.js` y se sincronizó el autocheck de esquemas (`backend/autoSchema.js`).

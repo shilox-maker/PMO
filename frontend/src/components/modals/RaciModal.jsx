@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import SearchableContactSelect from '../SearchableContactSelect';
+import RaciLegend from '../RaciLegend';
 
 export default function RaciModal({ 
   isOpen, onClose, projectId, editingParticipant, participant, getAuthHeaders, onSuccess, contactosList 
@@ -179,6 +180,7 @@ export default function RaciModal({
                 <span>I (Informed)</span>
               </label>
             </div>
+            <RaciLegend style={{ marginTop: 12 }} />
           </div>
 
           <div style={{ display: 'flex', gap: 16, justifyContent: 'flex-end', marginTop: 24 }}>

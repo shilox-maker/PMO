@@ -50,8 +50,31 @@ function rotateBackups(backupDir, maxKeep = MAX_BACKUPS) {
   }
 }
 
+const SAFE_IDENTIFIER = /^[A-Za-z0-9_]+$/;
+
+/**
+ * Valida que las tablas y columnas de un backup sean identificadores seguros
+ * antes de interpolarlos en SQL crudo (IDEA-92).
+ * - Toda tabla del backup debe existir en la BD (whitelist real).
+ * - Toda columna debe cumplir ^[A-Za-z0-9_]+$.
+ */
+function assertRestorableNames(tables, existingTables) {
+  const allowed = new Set(existingTables);
+  for (const [table, rows] of Object.entries(tables)) {
+    if (!allowed.has(table)) {
+      throw new Error(`Backup invalido: la tabla "${table}" no existe en la base de datos`);
+    }
+    const columns = Array.isArray(rows) && rows.length > 0 ? Object.keys(rows[0]) : [];
+    const bad = columns.find(c => !SAFE_IDENTIFIER.test(c));
+    if (bad !== undefined) {
+      throw new Error(`Backup invalido: nombre de columna no permitido "${bad}" en la tabla "${table}"`);
+    }
+  }
+}
+
 module.exports = {
   copySqliteDb,
   rotateBackups,
+  assertRestorableNames,
   MAX_BACKUPS
 };

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Eye, FileDown } from 'lucide-react';
+import { Eye, FileDown, ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getSortedData } from '../utils/sorting';
 import { useTableColumns } from '../hooks/useTableColumns';
@@ -196,7 +196,7 @@ export default function ProjectTable({ projects, onViewProject, onViewVendor, sh
 
                   {/* Vendor */}
                   {visibleColumnsMap.proveedor && <td>
-                    {project.es_iniciativa_ligera || !project.Proveedor ? (
+                    {!project.Proveedor ? (
                       <span style={{ color: 'var(--md-sys-color-outline)' }}>—</span>
                     ) : (
                       <span 
@@ -294,14 +294,24 @@ export default function ProjectTable({ projects, onViewProject, onViewVendor, sh
 
                   {/* Action */}
                   {visibleColumnsMap.accion && <td>
-                    <button 
-                      className="m3-btn m3-btn-tonal" 
-                      onClick={() => onViewProject && onViewProject(project.id_proyecto)}
-                      style={{ padding: '6px 12px', fontSize: '0.8rem', borderRadius: '8px' }}
-                    >
-                      <Eye size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />
-                      Ficha
-                    </button>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        className="m3-btn m3-btn-tonal"
+                        onClick={() => onViewProject && onViewProject(project.id_proyecto)}
+                        style={{ padding: '6px 12px', fontSize: '0.8rem', borderRadius: '8px' }}
+                      >
+                        <Eye size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />
+                        Ficha
+                      </button>
+                      <button
+                        className="m3-btn m3-btn-tonal"
+                        onClick={() => window.open('/proyecto/' + project.id_proyecto, '_blank')}
+                        style={{ padding: '6px', fontSize: '0.8rem', borderRadius: '8px' }}
+                        title={t('projectsTable.openNewWindow')}
+                      >
+                        <ExternalLink size={14} />
+                      </button>
+                    </div>
                   </td>}
                 </tr>
               );

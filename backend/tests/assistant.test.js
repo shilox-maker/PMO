@@ -1,6 +1,6 @@
 const request = require('supertest');
 const app = require('../server');
-const { sequelize, Usuarios, Proyectos, Tareas, PlanesComunicacion, Sedes, EstadosProyecto } = require('../models/index');
+const { sequelize, Usuarios, Proyectos, Tareas, Riesgos, PlanesComunicacion, Sedes, EstadosProyecto } = require('../models/index');
 const jwt = require('jsonwebtoken');
 const { JWT_SECRET } = require('../config/jwt');
 
@@ -63,11 +63,26 @@ describe('Assistant Controller API', () => {
       dia_semana: 1,
       activo: true
     });
+
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    await Riesgos.create({
+      id_riesgo: `RSG-AST-${Date.now()}`,
+      id_proyecto: testProject.id_proyecto,
+      titulo_riesgo: 'Riesgo Asistente Vencido Test',
+      probabilidad: 'ALTA',
+      impacto: 'MEDIA',
+      plan_mitigacion: 'Plan de mitigación de prueba',
+      estado_riesgo: 'ACTIVO',
+      fecha_proxima_revision: yesterday
+    });
   });
 
   afterAll(async () => {
     if (testProject) {
       await Tareas.destroy({ where: { id_proyecto: testProject.id_proyecto } });
+      await Riesgos.destroy({ where: { id_proyecto: testProject.id_proyecto } });
       await PlanesComunicacion.destroy({ where: { id_proyecto: testProject.id_proyecto } });
       await Proyectos.destroy({ where: { id_proyecto: testProject.id_proyecto } });
     }
@@ -90,5 +105,7 @@ describe('Assistant Controller API', () => {
     expect(projectItem).toBeDefined();
     expect(projectItem.tareas.length).toBeGreaterThan(0);
     expect(projectItem.planesComunicacion.length).toBeGreaterThan(0);
+    expect(projectItem.riesgos.length).toBeGreaterThan(0);
+    expect(projectItem.riesgos[0].isOverdue).toBe(true);
   });
 });

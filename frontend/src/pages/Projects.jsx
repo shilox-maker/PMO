@@ -100,11 +100,11 @@ export default function Projects({ onViewProject, onViewVendor }) {
   };
 
   // Quick Comment state
-  const [quickCommentProjectId, setQuickCommentProjectId] = useState(null);
+  const [quickCommentProject, setQuickCommentProject] = useState(null);
   const [isQuickCommentOpen, setIsQuickCommentOpen] = useState(false);
 
-  const handleOpenQuickComment = (pid) => {
-    setQuickCommentProjectId(pid);
+  const handleOpenQuickComment = (project) => {
+    setQuickCommentProject(project);
     setIsQuickCommentOpen(true);
   };
 
@@ -254,13 +254,15 @@ export default function Projects({ onViewProject, onViewVendor }) {
       />
 
       {/* Quick Comment Modal */}
-      <QuickCommentModal 
+      <QuickCommentModal
         isOpen={isQuickCommentOpen}
         onClose={() => {
           setIsQuickCommentOpen(false);
-          setQuickCommentProjectId(null);
+          setQuickCommentProject(null);
         }}
-        projectId={quickCommentProjectId}
+        projectId={quickCommentProject?.id_proyecto}
+        projectName={quickCommentProject?.nombre_proyecto}
+        pmName={quickCommentProject?.PM ? `${quickCommentProject.PM.nombre || ''} ${quickCommentProject.PM.apellidos || ''}`.trim() : ''}
         getAuthHeaders={getAuthHeaders}
         onSuccess={fetchProjects}
         canSeeDireccion={canSeeDireccion}

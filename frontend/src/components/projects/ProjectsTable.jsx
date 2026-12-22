@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Eye, MessageSquare } from 'lucide-react';
+import { Eye, MessageSquare, ExternalLink } from 'lucide-react';
 import { getSortedData } from '../../utils/sorting';
 import SkeletonLoader from '../SkeletonLoader';
 import ProjectTableHeader from '../ProjectTableHeader';
@@ -55,7 +55,11 @@ export default function ProjectsTable({
   }
 
   return (
-    <div className="m3-table-wrapper glass-panel">
+    <>
+      <div style={{ fontSize: '0.8rem', color: 'var(--md-sys-color-outline)', marginBottom: 8 }}>
+        {t('projectsTable.recordCount', { count: projects.length })}
+      </div>
+      <div className="m3-table-wrapper glass-panel">
       <table className="m3-table">
         <thead>
           <tr>
@@ -159,7 +163,7 @@ export default function ProjectsTable({
 
                 {/* Vendor */}
                 {visibleColumnsMap.proveedor && <td>
-                  {project.es_iniciativa_ligera || !project.Proveedor ? (
+                  {!project.Proveedor ? (
                     <span style={{ color: 'var(--md-sys-color-outline)' }}>—</span>
                   ) : (
                     <span 
@@ -241,7 +245,10 @@ export default function ProjectsTable({
                 {visibleColumnsMap.ultimo_comentario && (
                   <td style={{ fontSize: '0.8rem', minWidth: '180px', maxWidth: '300px', whiteSpace: 'normal', wordBreak: 'break-word', color: 'var(--md-sys-color-outline)' }}>
                     {project.ultimo_comentario ? (
-                      <span>{project.ultimo_comentario}</span>
+                      <div className="comment-cell-tooltip-wrap">
+                        <div className="wysiwyg-content comment-cell-clamp" dangerouslySetInnerHTML={{ __html: project.ultimo_comentario_html || project.ultimo_comentario }} />
+                        <div className="wysiwyg-content comment-cell-tooltip-box" dangerouslySetInnerHTML={{ __html: project.ultimo_comentario_html || project.ultimo_comentario }} />
+                      </div>
                     ) : (
                       <span style={{ opacity: 0.5 }}>—</span>
                     )}
@@ -261,12 +268,20 @@ export default function ProjectsTable({
                     </button>
                     <button 
                       className="m3-btn m3-btn-tonal"
-                      onClick={() => onOpenQuickComment(project.id_proyecto)}
+                      onClick={() => onOpenQuickComment(project)}
                       style={{ padding: '6px 12px', fontSize: '0.8rem', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: 4 }}
                       title={t('projectsTable.quickComment')}
                     >
                       <MessageSquare size={14} />
                       <span>{t('projectsTable.quickComment')}</span>
+                    </button>
+                    <button
+                      className="m3-btn m3-btn-tonal"
+                      onClick={() => window.open('/proyecto/' + project.id_proyecto, '_blank')}
+                      style={{ padding: '6px', fontSize: '0.8rem', borderRadius: '8px' }}
+                      title={t('projectsTable.openNewWindow')}
+                    >
+                      <ExternalLink size={14} />
                     </button>
                   </div>
                 </td>}
@@ -275,6 +290,7 @@ export default function ProjectsTable({
           })}
         </tbody>
       </table>
-    </div>
+      </div>
+    </>
   );
 }

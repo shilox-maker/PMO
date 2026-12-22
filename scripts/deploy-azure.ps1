@@ -62,7 +62,7 @@ Write-Host "  - App Service:       $APP_NAME" -ForegroundColor DarkGray
 # ------------------------------------------------------------------------------
 # 2. Generar Paquete ZIP de Despliegue
 # ------------------------------------------------------------------------------
-Write-Host "`n[Paso 1/3] Generando paquete ZIP limpio..." -ForegroundColor Yellow
+Write-Host "`n[Paso 1/4] Generando paquete ZIP limpio..." -ForegroundColor Yellow
 $BUILD_SCRIPT = Join-Path $PSScriptRoot "build-azure-zip.ps1"
 powershell -ExecutionPolicy Bypass -File $BUILD_SCRIPT
 
@@ -74,7 +74,7 @@ if (-not (Test-Path $ZIP_PATH)) {
 # ------------------------------------------------------------------------------
 # 3. Autenticacion Interactiva en Azure CLI
 # ------------------------------------------------------------------------------
-Write-Host "`n[Paso 2/3] Conectando con Azure (Autenticacion Interactiva)..." -ForegroundColor Yellow
+Write-Host "`n[Paso 2/4] Conectando con Azure (Autenticacion Interactiva)..." -ForegroundColor Yellow
 Write-Host "  Se abrira tu navegador para iniciar sesion en Azure..." -ForegroundColor DarkGray
 
 # Comprobar si az cli esta instalado (o anadirlo al PATH si se acaba de instalar)
@@ -96,7 +96,36 @@ if (-not $accountInfo) {
     Write-Host "  Sesión de Azure CLI previa activa detectada." -ForegroundColor Green
 }
 
-Write-Host "`n[Paso 3/3] Desplegando $ZIP_PATH en Azure App Service [$APP_NAME]..." -ForegroundColor Yellow
+# Hostnames reales (las apps nuevas usan hostname único regional: <app>-<hash>.<region>.azurewebsites.net)
+$url     = "https://" + (az webapp show -g $RG_NAME -n $APP_NAME --query defaultHostName -o tsv)
+$kuduUrl = "https://" + (az webapp show -g $RG_NAME -n $APP_NAME --query "hostNameSslStates[?hostType=='Repository'].name | [0]" -o tsv)
+
+# ------------------------------------------------------------------------------
+# 4. Backup de BD en el App Service (Kudu) antes de desplegar
+# ------------------------------------------------------------------------------
+Write-Host "`n[Paso 3/4] Generando backup de BD en [$APP_NAME] antes de desplegar..." -ForegroundColor Yellow
+try {
+    $appIsLinux = (az webapp show -g $RG_NAME -n $APP_NAME --query reserved -o tsv) -eq "true"
+    $siteDir = if ($appIsLinux) { "/home/site/wwwroot" } else { "site\wwwroot" }
+    $token   = az account get-access-token --query accessToken -o tsv
+    # Kudu corre en otro contenedor: node_modules apunta a /node_modules (solo existe en la app).
+    # En Linux se descomprime el tarball de Oryx en /tmp y se usa vía NODE_PATH.
+    $cmd = if ($appIsLinux) {
+        'bash -c "rm -rf /tmp/pmo_nm && mkdir -p /tmp/pmo_nm && tar --zstd -xf node_modules.tar.zst -C /tmp/pmo_nm && NODE_PATH=/tmp/pmo_nm node utils/backup.js export"'
+    } else { "node utils/backup.js export" }
+    $body    = @{ command = $cmd; dir = $siteDir } | ConvertTo-Json
+    $res = Invoke-RestMethod -Method Post -Uri "$kuduUrl/api/command" -Headers @{ Authorization = "Bearer $token" } `
+        -ContentType "application/json" -Body $body -TimeoutSec 300
+    if ($res.ExitCode -ne 0) { throw "ExitCode $($res.ExitCode): $($res.Error)" }
+    Write-Host $res.Output -ForegroundColor DarkGray
+    Write-Host "  ✅ Backup completado." -ForegroundColor Green
+} catch {
+    Write-Host "  ❌ Fallo en el backup: $_" -ForegroundColor Red
+    $go = Read-Host "  ¿Continuar con el despliegue SIN backup? (s/N)"
+    if ($go -ne "s") { throw "Despliegue cancelado por fallo en el backup." }
+}
+
+Write-Host "`n[Paso 4/4] Desplegando $ZIP_PATH en Azure App Service [$APP_NAME]..." -ForegroundColor Yellow
 
 az webapp deploy `
     --resource-group $RG_NAME `
@@ -110,7 +139,6 @@ Write-Host "`n  Despliegue enviado. Esperando a que el sitio arranque..." -Foreg
 $maxWait  = 120   # segundos máximo de espera
 $interval = 10    # segundos entre comprobaciones
 $elapsed  = 0
-$url      = "https://$APP_NAME.azurewebsites.net"
 
 while ($elapsed -lt $maxWait) {
     Start-Sleep -Seconds $interval
@@ -133,4 +161,5 @@ if ($elapsed -ge $maxWait) {
 Write-Host "`n==================================================" -ForegroundColor Cyan
 Write-Host " ¡DESPLIEGUE A [$Environment] COMPLETADO CON ÉXITO! " -ForegroundColor Green
 Write-Host " App URL: $url     " -ForegroundColor White
+Write-Host " Kudu:    $kuduUrl     " -ForegroundColor White
 Write-Host "==================================================" -ForegroundColor Cyan

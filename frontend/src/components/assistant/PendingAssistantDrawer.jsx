@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, CheckCircle2, Circle, Mail, Calendar, AlertTriangle, ChevronDown, ChevronUp, RefreshCw, Edit2 } from 'lucide-react';
 import { API_URL } from '../../config/api';
+import PendingRisksSection from './PendingRisksSection';
 
 export default function PendingAssistantDrawer({ 
   isOpen, 
@@ -11,6 +12,7 @@ export default function PendingAssistantDrawer({
   getAuthHeaders,
   onOpenReportModal,
   onEditTask,
+  onViewProject,
   refreshTrigger,
   onDataChanged
 }) {
@@ -147,7 +149,7 @@ export default function PendingAssistantDrawer({
 
         {!loading && data.projects.map(proj => {
           const isExpanded = expandedProjects[proj.id_proyecto] !== false;
-          const projectPendingCount = (proj.tareas?.length || 0) + (proj.planesComunicacion?.length || 0);
+          const projectPendingCount = (proj.tareas?.length || 0) + (proj.riesgos?.length || 0) + (proj.planesComunicacion?.length || 0);
 
           return (
             <div key={proj.id_proyecto} className="assistant-project-card">
@@ -224,6 +226,13 @@ export default function PendingAssistantDrawer({
                       </div>
                     </div>
                   )}
+
+                  {/* Riesgos con Revisión Pendiente */}
+                  <PendingRisksSection
+                    riesgos={proj.riesgos}
+                    t={t}
+                    onViewRisk={() => onViewProject && onViewProject(proj.id_proyecto)}
+                  />
 
                   {/* Planes de Comunicación */}
                   {proj.planesComunicacion && proj.planesComunicacion.length > 0 && (

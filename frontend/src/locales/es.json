@@ -122,6 +122,9 @@
     "submit": "Entrar",
     "submitting": "Accediendo...",
     "signInWith": "Iniciar sesión con",
+    "microsoftButton": "Iniciar sesión con Microsoft",
+    "corporateHint": "Usa tu cuenta corporativa de Dacsa (Entra ID)",
+    "useLocalAccount": "Acceder con usuario y contraseña",
     "theme": "Tema",
     "themeOptions": {
       "dark": "Oscuro",
@@ -250,7 +253,8 @@
     "successGenerate": "Backup generado y guardado correctamente.",
     "successRestore": "Base de datos restaurada correctamente.",
     "errorGenerate": "Error al generar el backup.",
-    "errorRestore": "Error al restaurar el backup."
+    "errorRestore": "Error al restaurar el backup.",
+    "listEmpty": "No hay copias de seguridad disponibles todavía."
   },
   "governanceKpis": {
     "compareVariation": "Comparar variación:",
@@ -561,6 +565,8 @@
     "lastComment": "Último Comentario",
     "actions": "Acción",
     "noProjects": "No se encontraron proyectos registrados.",
+    "recordCount_one": "{{count}} proyecto",
+    "recordCount_other": "{{count}} proyectos",
     "newProject": "Crear Proyecto",
     "generateReport": "Generar Informe",
     "searchPlaceholder": "Buscar por nombre, código o tags...",
@@ -580,12 +586,34 @@
     "viewDetail": "Ver Ficha de Proyecto",
     "viewFicha": "Ficha",
     "quickComment": "Comentar",
+    "openNewWindow": "Abrir en nueva ventana",
     "editProject": "Editar Proyecto",
     "deleteProject": "Eliminar Proyecto",
     "confirmDelete": "¿Estás seguro de que deseas eliminar este proyecto?",
     "columnVisibility": "Personalizar columnas",
     "fixed": "Fija",
     "resetDefault": "Restablecer por defecto"
+  },
+  "quickCommentModal": {
+    "title": "Actualizar Estado (Seguimiento Rápido)",
+    "operationalWallBtn": "Muro Operativo (PM)",
+    "directionWallBtn": "Muro de Dirección (Privado)",
+    "loadingDireccion": "Precargando última actualización de Dirección...",
+    "loadingProyecto": "Precargando última actualización de Proyecto...",
+    "editingProject": "Modifique la actualización del proyecto",
+    "inThe": "en el",
+    "operationalWallLabel": "Muro Operativo",
+    "directionWallLabel": "Muro de Dirección",
+    "willBeSaved": "Se guardará como un nuevo apunte cronológico.",
+    "placeholderDireccion": "Escribe la nota estratégica de dirección...",
+    "placeholderProyecto": "Escribe la actualización semanal...",
+    "importantDireccion": "Clave para informe de Dirección",
+    "importantProyecto": "Importante (Muro / PDF)",
+    "publishing": "Publicando...",
+    "publishDireccion": "Publicar Nota de Dirección",
+    "publishOperativo": "Publicar Actualización",
+    "emptyError": "El comentario no puede estar vacío.",
+    "saveError": "Error al guardar la actualización"
   },
   "projectForm": {
     "createTitle": "Crear Nuevo Proyecto",
@@ -762,13 +790,16 @@
     "days15": "15 días",
     "days30": "30 días",
     "tasksHeader": "Tareas del Proyecto",
+    "risksHeader": "Revisión de Riesgos",
     "commPlansHeader": "Planes de Comunicación",
     "overdue": "Vencida",
     "dueToday": "Vence hoy",
     "dueInDays": "Vence en {{days}} días",
+    "nextReview": "Próxima revisión",
     "noPending": "¡Todo al día! No hay pendientes en este período.",
     "markComplete": "Marcar como completada",
     "editTask": "Editar tarea",
+    "viewRisk": "Ver riesgo",
     "openReport": "Crear informe",
     "taskCompleted": "Tarea completada",
     "loading": "Cargando pendientes...",
@@ -1085,5 +1116,12 @@
     "confirmDelete": "¿Estás seguro de que deseas eliminar este reporte?",
     "deleteSuccess": "Reporte eliminado.",
     "badgeTooltip": "{{count}} incidencias/mejoras abiertas"
+  },
+  "raciLegend": {
+    "title": "¿Qué significa R, A, C e I?",
+    "R": "Responsable: ejecuta el trabajo. Ej: el desarrollador que construye la integración.",
+    "A": "Aprobador: rinde cuentas y da el visto bueno final (solo uno por tarea). Ej: el sponsor que aprueba el cambio de alcance.",
+    "C": "Consultado: aporta su opinión antes de decidir (comunicación bidireccional). Ej: el responsable de seguridad que revisa el diseño.",
+    "I": "Informado: se le comunica el avance o la decisión (comunicación unidireccional). Ej: el director de área que recibe el informe mensual."
   }
 }
