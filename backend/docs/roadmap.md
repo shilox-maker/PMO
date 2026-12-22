@@ -47,7 +47,10 @@
 
 
 ## 🚀 6. Pendiente de Subir (Listo para Git)
-- [ ] **IDEA-91** (Implementada 02/10/2026 · Test OK 02/10/2026): Endurecer la autenticación del servidor MCP (`/mcp/sse`, `/mcp/messages`) para que no quede abierto si `MCP_API_KEY`/`MCP_SCOPED_KEYS` no están configuradas — detectado en revisión de seguridad (01/10/2026).
+
+
+## 📦 7. Completado e Integrado (Historial)
+- [x] **IDEA-91** (Implementada 02/10/2026 · Test OK 02/10/2026): Endurecer la autenticación del servidor MCP (`/mcp/sse`, `/mcp/messages`) para que no quede abierto si `MCP_API_KEY`/`MCP_SCOPED_KEYS` no están configuradas — detectado en revisión de seguridad (01/10/2026). — *(Subido a Git: 2026-12-22)*
   - **Diagnóstico:** `verifyMcpApiKey` en `backend/mcp/http.js` tiene un bypass explícito: si no hay `MCP_API_KEY` ni `MCP_SCOPED_KEYS`, cualquier petición pasa con `mcpScope` global (o con el `id_ambito` que el cliente indique vía `x-ambito-id`/`ambito_id`). Las rutas MCP se registran en `server.js` **antes** de `verifyToken`, así que ese bypass es la única barrera: un despliegue PRE/PROD con la variable olvidada expone todas las tools MCP (listado de proyectos, detalle, resúmenes PMO) sin credencial. Además `.env.example` publica una clave por defecto (`pmo_mcp_secret_key_2026_change_in_prod`) que hoy se aceptaría tal cual en producción, y `MCP_SCOPED_KEYS` ni siquiera aparece documentada en `.env.example`.
   - **Patrón de referencia:** `backend/config/jwt.js` calcula `isProdOrPre` (`NODE_ENV` = `production` | `pre`) y lanza `throw new Error(...)` en arranque si `JWT_SECRET` falta o es la de por defecto. Se replica ese fail-fast.
   - **Propuesta técnica (KISS, sin nuevos módulos):**
@@ -60,7 +63,7 @@
   - **Decisión tomada:** fail-fast duro en arranque (igual que JWT). Alternativa más blanda: solo `console.error` + `401` sin tumbar el proceso. Se recomienda la dura por coherencia con `jwt.js`.
   - **Implementación realizada:** `backend/mcp/http.js` añade `isProdOrPre()`, `hasMcpKeysConfigured()` y `assertMcpAuthConfig()` (invocado en `registerMcpHttpRoutes`, exportado); el bypass sin claves responde `401` en PRE/PROD; mensaje 401 centralizado en `UNAUTHORIZED_MSG`. `.env.example` documenta `MCP_SCOPED_KEYS`. `analisis_funcional.md` §7.1 describe la seguridad del transporte HTTP.
   - **Pruebas:** `tests/mcp.test.js` +4 tests (bloque `MCP auth hardening (IDEA-91)`): 11/11 en verde. Guard verificado por consola en `production` (sin clave → lanza; clave por defecto → lanza) y `development` (no lanza). Sin cambios de frontend ni BD.
-- [ ] **BUG-18**: Al meter un comentario desde dentro de un proyecto, se guarda correctamente pero no se vacía el campo
+- [x] **BUG-18**: Al meter un comentario desde dentro de un proyecto, se guarda correctamente pero no se vacía el campo — *(Subido a Git: 2026-12-22)*
   - **Análisis Técnico:**
     1. **Diagnóstico del problema:**
        - En [RichTextEditor.jsx](file:///c:/PruebasIA/Proyectos/PMO-1/frontend/src/components/RichTextEditor.jsx), el componente mantenía una bandera de referencia `isInternalChange` para evitar que el cursor del navegador saltara durante la escritura del usuario.
@@ -76,7 +79,7 @@
        - Build de frontend validado exitosamente sin errores de compilación ni de linting.
        - Suite completa de tests unitarios y de integración en backend ejecutada al 100%.
   - **Archivos Modificados:** `frontend/src/components/RichTextEditor.jsx`, `backend/docs/roadmap.md`.
-- [ ] **BUG-15**: El partner tecnológico es opcional en la creación pero obligatorio en la edición (debe ser siempre opcional)
+- [x] **BUG-15**: El partner tecnológico es opcional en la creación pero obligatorio en la edición (debe ser siempre opcional) — *(Subido a Git: 2026-12-22)*
   - **Análisis Técnico:**
     1. **Diagnóstico del problema:** El backend ya admitía `id_proveedor` como opcional y con valor `null` tanto en el modelo Sequelize (`Proyectos.id_proveedor` tiene `allowNull: true`) como en los esquemas Joi (`projectCreateSchema` y `projectUpdateSchema` tienen `.allow(null).optional()`). La obligatoriedad provenía exclusivamente de validaciones y atributos HTML en el frontend:
        - En `ProjectEditModal.jsx` (líneas 241 y 246): El selector `<select name="id_proveedor">` contenía el atributo `required` incondicional y la etiqueta `Socio Tecnológico *`, impidiendo guardar cambios de proyecto si no se asignaba un socio tecnológico.
@@ -88,7 +91,7 @@
     3. **Tests y Verificación:**
        - Suite completa de 13 test suites y 119 tests unitarios/integración en backend pasando al 100%.
   - **Archivos Afectados:** `frontend/src/components/modals/ProjectEditModal.jsx`, `frontend/src/components/modals/CreateProjectModal.jsx`, `backend/tests/validation.test.js`, `backend/docs/roadmap.md`.
-- [ ] **FEATURE-87**: Que el texto de la columna de comentarios de la tabla de proyectos salga con el formato que tenga, ya que se crea desde un WYSIWYG (21/09/2026)
+- [x] **FEATURE-87**: Que el texto de la columna de comentarios de la tabla de proyectos salga con el formato que tenga, ya que se crea desde un WYSIWYG (21/09/2026) — *(Subido a Git: 2026-12-22)*
   - **Análisis Técnico:**
     - **Causa raíz:** El backend eliminaba intencionadamente el HTML del último comentario importante antes de enviarlo al frontend (`c.texto_comentario.replace(/<[^>]+>/g, '')`), y el frontend lo pintaba como texto plano (`<span>{...}</span>`).
     - **Precedente reutilizado:** El patrón para pintar `texto_comentario` con formato ya existía en [ProjectDirectionWall.jsx:234](frontend/src/pages/project-detail/ficha/ProjectDirectionWall.jsx#L234) y [ProjectExecutiveWall.jsx:193](frontend/src/pages/project-detail/ficha/ProjectExecutiveWall.jsx#L193) vía `dangerouslySetInnerHTML` con clase `wysiwyg-content`, sin sanitizado adicional (contenido interno del editor propio `RichTextEditor`, no de fuente externa).
@@ -105,7 +108,7 @@
     - **Smoke test visual (Playwright):** login local con usuario semilla de desarrollo, creación de un comentario importante de prueba con negrita y lista en el proyecto PRJ-2026-001, y verificación visual de que la celda de la tabla muestra el texto con formato truncado a 3 líneas y que el hover despliega el tooltip con el comentario completo formateado. **Resultado correcto** — el comentario de prueba se eliminó al finalizar la verificación para no dejar datos de prueba en la base de datos.
     - **Pendiente:** confirmación humana ("Test OK para FEATURE-87") para pasar a la sección 6.
   - **Archivos Modificados:** `backend/controllers/project/projectRead.controller.js`, `backend/tests/importantCommentInProjects.test.js`, `frontend/src/components/projects/ProjectsTable.jsx`, `frontend/src/index.css`, `backend/docs/roadmap.md`.
-- [x] **BUG-21**: Informe HTML no pone el % de avance del proyecto y debajo del Estado pone NaN — *(Test OK: 2026-09-25)*
+- [x] **BUG-21**: Informe HTML no pone el % de avance del proyecto y debajo del Estado pone NaN — *(Test OK: 2026-09-25)* — *(Subido a Git: 2026-12-22)*
   - **Análisis Técnico:**
     1. **Origen:** `frontend/src/utils/emailReportBuilder.js`, función `buildProjectEmailHtml()` — alimenta la pestaña "Vista Previa Visual (HTML)" y el botón "Copiar Informe HTML" del modal `EmailReportModal.jsx` ("Enviar Informe por Correo", pestaña Comunicaciones de la ficha de proyecto).
     2. **% de avance ausente:** la función nunca pintaba `project.avance_porcentaje` (el campo real de avance). En su lugar mostraba una caja "Avance de Tiempo" leyendo `calc.tiempoTranscurridoPorcentaje`, campo que el backend (`backend/models/automations.js`) nunca calcula, así que siempre caía a `0`. La versión en texto plano del mismo informe y el informe imprimible (`reportHtmlSections.js` → `getKpisHtml()`) sí lo mostraban correctamente — esta función quedó desincronizada tras el commit `9e8a3bc` (FEATURE-52).
@@ -121,7 +124,7 @@
     - `node scripts/check-line-limits.js`: el fichero ya excedía las 300 líneas de forma preexistente antes de este fix (463 líneas); deuda técnica ya trackeada junto a otros 21 ficheros del proyecto, no agravada de forma relevante por este cambio puntual (+4 líneas netas).
     - **Build de producción:** `npm run build` falla por un error preexistente y no relacionado (`BackupsAdmin.jsx` importa dos ficheros inexistentes de la feature de backups del panel de administración) — fuera del alcance de BUG-21, no tocado.
     - **Test OK confirmado por el usuario** (25/09/2026): verificación visual en el modal "Enviar Informe por Correo" → "Vista Previa Visual (HTML)" correcta.
-- [x] **FEATURE-86 (IDEA-86)**: En las iniciativas ligeras, aunque asignes un partner no aparece — *(2026-09-25)*
+- [x] **FEATURE-86 (IDEA-86)**: En las iniciativas ligeras, aunque asignes un partner no aparece — *(2026-09-25)* — *(Subido a Git: 2026-12-22)*
   - **Análisis Técnico:**
     1. **Diagnóstico:** El campo `id_proveedor` (Socio Tecnológico) ya estaba totalmente soportado a nivel de backend independientemente de `es_iniciativa_ligera` (modelo Sequelize y esquemas Joi sin restricción condicional). El bloqueo era exclusivamente de frontend: `CreateProjectModal.jsx` ocultaba el selector cuando "Iniciativa Ligera" estaba activada, y tanto `CreateProjectModal.jsx` como `ProjectEditModal.jsx` forzaban `id_proveedor` a `null` en el payload de guardado de forma incondicional para iniciativas ligeras, descartando la selección del usuario. `ProjectsTable.jsx` ocultaba además el dato en la columna "Partner" aunque existiera.
     2. **Solución Implementada:**
@@ -145,7 +148,7 @@
        - **Build de producción de frontend:** falla por el mismo problema preexistente y no relacionado ya documentado en FEATURE-87/BUG-21 (`BackupsAdmin.jsx` importa `./backups/BackupsListTable` y `./backups/RestoreConfirmModal`, inexistentes en disco). Fuera del alcance de FEATURE-86; no se ha tocado.
        - **Validación del usuario:** el usuario probó la funcionalidad en el navegador, reportó el punto no cubierto en la Ficha de proyecto, y tras el fix adicional dio el "Test OK".
   - **Archivos Modificados:** `frontend/src/components/modals/CreateProjectModal.jsx`, `frontend/src/components/modals/ProjectEditModal.jsx`, `frontend/src/components/projects/ProjectsTable.jsx`, `frontend/src/pages/project-detail/ficha/ProjectGovernanceAttributes.jsx`, `frontend/src/components/ProjectTable.jsx`, `backend/docs/roadmap.md`.
-- [x] **FEATURE-88 (IDEA-88)**: Botón para abrir un proyecto en una nueva ventana/pestaña — *(2026-09-24)*
+- [x] **FEATURE-88 (IDEA-88)**: Botón para abrir un proyecto en una nueva ventana/pestaña — *(2026-09-24)* — *(Subido a Git: 2026-12-22)*
   - **Análisis Técnico:**
     1. **Contexto:** La navegación a la ficha de proyecto es SPA vía React Router (`navigate('/proyecto/' + id)`), sin enlace `<a href>` real sobre el que hacer Ctrl+Click/clic central. Se decidió (OK del usuario) implementar el botón en todas las tablas/listas de proyectos con acción "Ver Ficha" existentes, no solo en la tabla principal.
     2. **Solución Implementada:** Se añadió un botón/icono `ExternalLink` (lucide-react) con `onClick={() => window.open('/proyecto/' + id, '_blank')}` en cada punto de listado de proyectos:
@@ -163,7 +166,7 @@
     - **Smoke test visual (Playwright):** login con usuario semilla de desarrollo (`admin@dacsa.com`), selección de ámbito "Todos los Ámbitos". En la tabla principal de Proyectos (`/proyectos`) se verificó visualmente que aparecen los 3 botones de acción (Ficha, Comentar, icono de enlace externo) sin romper el layout de la columna Acción, y que al pulsar el nuevo botón se abre correctamente la ficha del proyecto (`/proyecto/PRJ-2026-001`) en una pestaña nueva del navegador, sin errores de consola. Se verificó igualmente en Dashboard Portfolio (`/dashboard-portfolio`) que el botón aparece junto a "Ficha" en su tabla de resumen. Build de producción de frontend: falla por el problema preexistente y no relacionado ya documentado en FEATURE-86/87/BUG-21 (`BackupsAdmin.jsx` con imports inexistentes); no se ha tocado, fuera de alcance. Script y capturas temporales de la verificación eliminados al finalizar.
     - **Validación del usuario:** el usuario probó la funcionalidad en el navegador y confirmó "funciona ok".
   - **Archivos Modificados:** `frontend/src/components/projects/ProjectsTable.jsx`, `frontend/src/components/ProjectTable.jsx`, `frontend/src/pages/DashboardPortfolio.jsx`, `frontend/src/pages/Vendor360.jsx`, `frontend/src/components/timeline/ProjectTimelineRow.jsx`, `frontend/src/locales/es.json`, `frontend/src/locales/en.json`, `frontend/src/locales/pt.json`, `backend/docs/roadmap.md`.
-- [x] **IDEA-85**: Que las revisiones de riesgos con fechas, salgan también en las tareas pendientes — *(2026-09-24)*
+- [x] **IDEA-85**: Que las revisiones de riesgos con fechas, salgan también en las tareas pendientes — *(2026-09-24)* — *(Subido a Git: 2026-12-22)*
   - **Análisis Técnico:**
     - El módulo de "tareas pendientes" no es un modelo propio, sino un **agregador**: `getPendingAssistant` en `backend/controllers/assistantController.js`, expuesto vía `GET /assistant/pending?days=`. Ya agregaba `Tareas` y `PlanesComunicacion`; se añadió `Riesgos` como tercera fuente.
     - El modelo `Riesgos` (`backend/models/index.js:962-1035`) ya tenía el campo `fecha_proxima_revision` (`DATEONLY`), no requirió migración.
@@ -178,7 +181,7 @@
     - Smoke test visual (Playwright headless) del Drawer de Asistente de Pendientes: la sección "Revisión de Riesgos" se renderiza correctamente entre "Tareas del Proyecto" y "Planes de Comunicación", con el riesgo `RSG-2026-001` marcado como vencido (estilo consistente con las tarjetas de tarea vencida). Sin errores de consola atribuibles al cambio.
     - **Validación del usuario:** El usuario reportó inicialmente que el riesgo no aparecía en su lista de pendientes en el navegador; se diagnosticó que la sesión del navegador estaba autenticada como otro usuario (Administrador, PM de un proyecto distinto), no como el PM real del proyecto del riesgo. No era un bug de la feature — confirmado por el usuario ("dalo por OK").
   - **Archivos Modificados/Creados:** `backend/controllers/assistantController.js`, `backend/services/pendingAssistant.service.js` (nuevo), `backend/tests/assistant.test.js`, `frontend/src/components/assistant/PendingAssistantDrawer.jsx`, `frontend/src/components/assistant/PendingRisksSection.jsx` (nuevo), `frontend/src/App.jsx`, `frontend/src/locales/{es,en,pt}.json`.
-- [x] **FEATURE-89 (IDEA-89)**: Añadir un contador en las tablas que diga cuantos registros tienen (24/09/2026)
+- [x] **FEATURE-89 (IDEA-89)**: Añadir un contador en las tablas que diga cuantos registros tienen (24/09/2026) — *(Subido a Git: 2026-12-22)*
   - **Solución Implementada:**
     - **`ProjectsTable.jsx`:** Se añadió una etiqueta `{t('projectsTable.recordCount', { count: projects.length })}` justo encima del `m3-table-wrapper`, mostrando el número de proyectos actualmente cargados (ya filtrados en servidor, sin paginación en esta pantalla).
     - **i18n:** Nueva clave `projectsTable.recordCount` con pluralización correcta (`_one` / `_other`, formato requerido por la versión de i18next instalada, v26) sincronizada en `es.json`, `en.json` y `pt.json`. Durante el smoke test se detectó que el sufijo `_plural` propuesto inicialmente en el análisis no pluraliza con esta versión de i18next (reglas de plural v4) — se corrigió a `_one`/`_other` antes de dar la feature por buena.
@@ -189,7 +192,7 @@
     - **Smoke test visual (Playwright):** confirmado que la tabla muestra "24 proyectos" correctamente pluralizado.
     - **Test OK confirmado por el usuario** (24/09/2026).
   - **Archivos Modificados:** `frontend/src/components/projects/ProjectsTable.jsx`, `frontend/src/locales/es.json`, `frontend/src/locales/en.json`, `frontend/src/locales/pt.json`, `backend/docs/roadmap.md`.
-- [x] **FEATURE-90 (IDEA-90)**: En el modal de Comentario Rápido, añadir nombre del proyecto y PM (solo se mostraba el código) (24/09/2026)
+- [x] **FEATURE-90 (IDEA-90)**: En el modal de Comentario Rápido, añadir nombre del proyecto y PM (solo se mostraba el código) (24/09/2026) — *(Subido a Git: 2026-12-22)*
   - **Solución Implementada:**
     - **`ProjectsTable.jsx`:** `onOpenQuickComment` ahora recibe el objeto `project` completo en lugar de solo `project.id_proyecto`.
     - **`Projects.jsx`:** El estado `quickCommentProjectId` se renombró a `quickCommentProject` (guarda el proyecto completo). Se pasan a `QuickCommentModal` las nuevas props `projectName` y `pmName`, además de `projectId`.
@@ -201,7 +204,7 @@
     - **Smoke test visual (Playwright):** confirmado que el modal muestra código, nombre del proyecto y PM correctamente, sin errores de consola.
     - **Test OK confirmado por el usuario** (24/09/2026).
   - **Archivos Modificados:** `frontend/src/components/modals/QuickCommentModal.jsx`, `frontend/src/components/projects/ProjectsTable.jsx`, `frontend/src/pages/Projects.jsx`, `frontend/src/locales/es.json`, `frontend/src/locales/en.json`, `frontend/src/locales/pt.json`, `backend/docs/roadmap.md`.
-- [x] **FEATURE-87 (IDEA-87)**: Al entrar al detalle de un proyecto desde el listado de Proyectos y volver atrás, la lista saltaba al principio y se perdía la posición de scroll donde estaba trabajando el usuario (24/09/2026)
+- [x] **FEATURE-87 (IDEA-87)**: Al entrar al detalle de un proyecto desde el listado de Proyectos y volver atrás, la lista saltaba al principio y se perdía la posición de scroll donde estaba trabajando el usuario (24/09/2026) — *(Subido a Git: 2026-12-22)*
   - **Corrección del diagnóstico inicial:** El primer análisis interpretó el síntoma como relacionado con la publicación de comentarios/Notas de Dirección en la ficha de proyecto, y se implementó un fix en `ProjectDetail.jsx` (evitar refetch completo de comentarios). Ese cambio es una mejora legítima por sí sola y se mantiene, pero no era la causa del problema reportado. El usuario aclaró el escenario real: navegar desde el listado de Proyectos a la ficha de un proyecto y pulsar "Volver".
   - **Análisis Técnico (causa real):** La navegación usa `react-router-dom` (`App.jsx`): `handleViewProject` hace `navigate('/proyecto/' + id)` y el botón "Volver" de `ProjectDetailHeader` hace `navigate(-1)`. Al cambiar de ruta, `<Routes>` desmonta por completo el componente `Projects` (listado) y monta `ProjectDetailWrapper`; al volver, `Projects` se vuelve a montar desde cero y vuelve a pedir los datos (`fetchProjects()` en su `useEffect`). El contenedor con scroll real es `.content-wrapper` (`overflow-y: auto`, `App.jsx` línea ~968), que persiste entre rutas, pero como su contenido se sustituye por completo (primero por la ficha, más corta durante su carga; luego por la lista vacía/`loading` al volver), el navegador ajusta (clampa) su `scrollTop` a la nueva altura, mucho menor, perdiendo la posición. No existía ninguna lógica de restauración de scroll para esta navegación.
   - **Solución Implementada:**
@@ -213,9 +216,6 @@
     - Smoke test E2E automatizado (Playwright) descartado tras bloquearse repetidamente en el plumbing del selector de ámbito (no relacionado con el fix), siguiendo la regla del proyecto de detenerse tras 2 fallos consecutivos del mismo comando.
     - **Test OK confirmado por el usuario** tras validación manual en navegador (24/09/2026).
   - **Archivos Modificados:** `frontend/src/App.jsx`, `frontend/src/pages/ProjectDetail.jsx` (fix previo de comentarios, mantenido), `backend/docs/roadmap.md`.
-
-
-## 📦 7. Completado e Integrado (Historial)
 - [x] **IDEA-99**: Búsqueda de personas en la Matriz RACI insensible a acentos (ej: "garcia" debe encontrar "García") — implementada el 02/11/2026. — *(Test OK y subido a PRO: 2026-12-22)*
   - **Cambio:** nueva utilidad `frontend/src/utils/normalizeText.js` (NFD + eliminación de diacríticos + minúsculas) aplicada al filtro de `SearchableContactSelect.jsx` (nombre, apellidos y empresa). Al ser el combo compartido, aplica a la RACI, al modal CR y al resto de selectores de contactos. Sin cambios de backend, BD ni i18n. Build de Vite OK.
 - [x] **IDEA-98**: Añadir en la Matriz RACI una leyenda/ayuda con el significado y un ejemplo de cada rol: R (Responsable), A (Aprobador), C (Consultado) e I (Informado) — implementada el 02/11/2026. — *(Test OK y subido a PRO: 2026-12-22)*
